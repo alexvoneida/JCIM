@@ -185,6 +185,10 @@ jobs:
         with:
           path: release
           merge-multiple: true
+      - name: Add documentation PDFs
+        run: |
+          cp user-manual/JCIM-User-Manual.pdf release/
+          cp documented-algorithms/JCIM-Algorithm-Guide.pdf release/
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

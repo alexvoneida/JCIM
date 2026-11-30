@@ -1,0 +1,213 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.8in,top=0.75in,bottom=0.72in]{geometry}
+\usepackage{fontspec,xcolor,tikz,tabularx,array,booktabs,fancyhdr}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\setmainfont[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]{texgyreheros}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+\definecolor{ink}{HTML}{000000}
+\definecolor{blue}{HTML}{000000}
+\definecolor{light}{HTML}{FFFFFF}
+\definecolor{green}{HTML}{000000}
+\definecolor{mint}{HTML}{FFFFFF}
+\definecolor{orange}{HTML}{000000}
+\definecolor{sand}{HTML}{FFFFFF}
+\definecolor{muted}{HTML}{000000}
+\color{ink}
+\setlength{\parindent}{0pt}\setlength{\parskip}{7pt}\setlength{\headheight}{15pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[R]{\bfseries\color{blue}\thepage}
+\newcommand{\eyebrow}[1]{{\small\bfseries\color{blue}\MakeUppercase{#1}}\par\vspace{5pt}}
+\newcommand{\pagehead}[2]{\clearpage{\fontsize{27}{31}\selectfont\bfseries #2\par}\vspace{8pt}}
+\newcommand{\sub}[1]{\par\vspace{6pt}{\bfseries\color{blue}#1}\par\nopagebreak}
+\tikzset{box/.style={draw=black,fill=light,rounded corners=3pt,align=center,font=\small\bfseries,inner sep=5pt},arrowlabel/.style={font=\scriptsize,inner sep=0pt,minimum width=0pt,minimum height=0pt,above=3pt},arr/.style={-{Latex[length=2.5mm]},line width=1pt,draw=black}}
+\hypersetup{pdftitle={Student Matching Algorithms and Design Decisions},pdfauthor={Jefferson County IT},pdfsubject={Interview and placement algorithms}}
+\begin{document}
+\thispagestyle{empty}
+\vspace*{0.35in}\eyebrow{Jefferson County IT Implementation Guide}
+{\fontsize{39}{43}\selectfont\bfseries How students\par are matched\par}
+\vspace{12pt}{\large A visual guide to matching algorithms and the application’s core design decisions.\par}
+\vspace{28pt}
+\par\noindent\begin{tikzpicture}[node distance=12mm, every node/.style={minimum width=36mm,minimum height=15mm}]
+\node[box] (a) {Students\\interests \& schools};
+\node[box,right=of a] (b) {Interview\\schedule};
+\node[box,right=of b,fill=mint,draw=black] (c) {Final\\placements};
+\draw[arr] (a.east)--(b.west); \draw[arr] (b.east)--(c.west);
+\end{tikzpicture}\par
+\vspace{22pt}
+
+\pagehead{The whole process}{From student list to placement}
+\par\noindent\begin{tikzpicture}[node distance=7mm, every node/.style={minimum width=43mm,minimum height=11mm}]
+\node[box] (a) {1 \quad Organize waves};
+\node[box,right=of a] (b) {2 \quad Choose interviews};
+\node[box,right=of b] (c) {3 \quad Assign rounds};
+\draw[arr] (a.east)--(b.west);\draw[arr] (b.east)--(c.west);
+\node[box,below=15mm of a,fill=mint,draw=black] (d) {4 \quad Check feedback};
+\node[box,right=of d,fill=mint,draw=black] (e) {5 \quad Find placements};
+\node[box,right=of e,fill=mint,draw=black] (f) {6 \quad Review \& approve};
+\draw[arr] (d.east)--(e.west);\draw[arr] (e.east)--(f.west);
+\end{tikzpicture}\par
+\vspace{9pt}
+\sub{Two separate capacity settings}
+\par\noindent\begin{tabularx}{\linewidth}{>{\bfseries}p{.29\linewidth}XX}
+\toprule & Interview schedule & Final placement \\
+\midrule
+Limit & Students per employer per round & Internship places per employer or role \\
+Default & 3 students per round & Zero until confirmed \\
+Outcome & 3 different interviews per student & At most 1 internship per student \\
+\bottomrule
+\end{tabularx}\par
+\vspace{18pt}
+
+\pagehead{Interview schedule · 1 of 3}{Organize waves}
+A wave is a group attending at the same part of the event. A round is an interview period within that wave.
+\sub{Choose a wave for each student}
+\par\noindent\begin{tikzpicture}[node distance=16mm, every node/.style={minimum width=40mm,minimum height=11mm}]
+\node[box] (a) {Individual assignment};
+\node[box,right=of a] (b) {School assignment};
+\node[box,right=of b] (c) {First wave};
+\draw[arr] (a.east)--(b.west);
+\node[arrowlabel] at ($(a.east)!0.5!(b.west)$) {if none};
+\draw[arr] (b.east)--(c.west);
+\node[arrowlabel] at ($(b.east)!0.5!(c.west)$) {if none};
+\end{tikzpicture}\par
+Compare school names without regard to capitalization or extra spaces. If there are no waves, create Wave 1 with three rounds.
+\sub{Check interview room in each wave}
+\begin{center}
+\par\noindent\begin{tikzpicture}
+\node[box] (a) {Students per round};
+\node[right=2mm of a,font=\Large\bfseries] (x) {×};
+\node[box,right=2mm of x] (b) {Rounds};
+\node[right=2mm of b,font=\Large\bfseries] (eq) {=};
+\node[box,right=2mm of eq,fill=mint,draw=black] {One employer's room};
+\end{tikzpicture}\par
+\end{center}
+Add all active employers' room. It must cover \textbf{students in the wave × 3}. With students present, require at least three active employers, at least three rounds per wave and a positive whole-number limit per employer.
+
+\textbf{Stop if scheduling fails.} Total room alone does not guarantee that each student can get three different employers. Keep the existing schedule if any student cannot get all three. Add capacity or rounds, activate employers, or move students.
+
+\pagehead{Interview schedule · 2 of 3}{Choose three employers}
+In each wave, make three passes through students in their existing list order. On each pass, choose one active employer who still has room and has not already been chosen for that student.
+\sub{Score each available employer}
+\par\noindent\begin{tabularx}{\linewidth}{p{.19\linewidth}XX}
+\toprule
+\textbf{Points} & \textbf{Comparison} & \textbf{Example interest is Health Care} \\
+\midrule
+\textbf{2} & Whole interest matches an industry, role title or tag & Health Care industry \\
+\textbf{1} & Otherwise, a word of 3 or more letters or digits matches & Health Services role \\
+\textbf{0} & Neither matches & Accounting role \\
+\bottomrule
+\end{tabularx}\par
+Ignore capitalization and extra spaces. Split words at spaces and punctuation. Each interest contributes at most once, even if it matches several employer details. Add the points from all interests.
+\sub{Choose using these priorities}
+\par\noindent\begin{tikzpicture}[node distance=12mm, every node/.style={minimum width=41mm,minimum height=16mm}]
+\node[box] (a) {1. Highest\\interest score};
+\node[box,right=of a] (b) {2. Fewest interviews\\already chosen};
+\node[box,right=of b] (c) {3. First in the\\employer list};
+\draw[arr] (a.east)--(b.west); \draw[arr] (b.east)--(c.west);
+\node[arrowlabel] at ($(a.east)!0.5!(b.west)$) {tie};
+\node[arrowlabel] at ($(b.east)!0.5!(c.west)$) {tie};
+\end{tikzpicture}\par
+
+Count chosen interviews separately for each wave. If no interests match, the least-booked available employer wins. The process makes choices in list order. It does not optimize all interviews as a group.
+
+\pagehead{Interview schedule · 3 of 3}{Assign rounds and review}
+After choosing employers, assign every chosen student and employer pair to one round. A wave may have more than three rounds. Each student still gets three interviews.
+\sub{A valid schedule}
+\par\noindent\begin{tabularx}{\linewidth}{lXXX}
+\toprule & \textbf{Round 1} & \textbf{Round 2} & \textbf{Round 3} \\
+\midrule
+\textbf{Alex} & Library & Museum & City Office \\
+\textbf{Sam} & Museum & City Office & Library \\
+\bottomrule
+\end{tabularx}\par
+Each student has at most one interview per round. Employers stay within their round limits, and each chosen student and employer pair appears once.
+\sub{How to recreate this step}
+The application can move earlier interviews to different rounds to make room. A scheduling or constraint-solving tool can produce a valid arrangement under these rules. Different valid round numbers are possible. The application’s exact round numbers require the same ordering and round-swapping method.
+Create a pending feedback record for every new student and employer pair without one. Retain existing feedback.
+
+\textbf{Review before approval.} Reject double bookings, overfilled employers, inactive or missing employers, missing students or waves, and invalid rounds. An interview outside the assigned wave is allowed but flagged. Resolve conflicts before approving or exporting.
+
+\pagehead{Final placements · 1 of 3}{Check each possible match}
+For each student and employer, use feedback from the highest-numbered wave. If there are multiple records in that wave, use the last in the saved list.
+\sub{Every condition must pass}
+\par\noindent\begin{tikzpicture}[node distance=7mm, every node/.style={minimum width=31mm,minimum height=20mm}]
+\node[box] (a) {Employer\\is active};
+\node[box,right=of a] (b) {Employer\\approved};
+\node[box,right=of b] (c) {Student rated\\1 to 5 and did\\not decline};
+\node[box,right=of c] (d) {Place available\\and role fits};
+\draw[arr] (a.east)--(b.west);\draw[arr] (b.east)--(c.west);\draw[arr] (c.east)--(d.west);
+\end{tikzpicture}\par
+\vspace{8pt}
+Pending employer feedback is not approval. A missing student acceptance is allowed. An explicit student decline is not. A rating must be a whole number, with 5 the strongest preference.
+\sub{How role fit works}
+\par\noindent\begin{tabularx}{\linewidth}{p{.34\linewidth}X}
+\toprule
+\textbf{Employer's places} & \textbf{Interest requirement} \\
+\midrule
+General pool, no named roles & No interest match required. \\
+Named role & A whole student interest must match a role tag. If there are no tags, use the role title. \\
+\bottomrule
+\end{tabularx}\par
+Compare without capitalization or extra spaces. “ business ” matches “Business”. “Business Management” does not. Each named role has its own capacity. Unconfirmed capacity is zero.
+
+\pagehead{Final placements · 2 of 3}{Find the best group result}
+Consider all eligible student and role choices together. A result must give each student at most one internship and stay within every role's or general pool's places.
+\sub{Apply these priorities in order}
+\par\noindent\begin{tikzpicture}[node distance=12mm, every node/.style={minimum height=20mm}]
+\node[box] (a) {Place as many\\students as possible};
+\node[box,right=of a,fill=mint,draw=black] (b) {Among those results, maximize\\the total student ratings};
+\draw[arr] (a.east)--(b.west);
+\end{tikzpicture}\par
+\vspace{10pt}
+An extra placement wins even if it lowers the average rating. The app can rearrange choices to improve the outcome for the group.
+\sub{Example with one place per employer}
+Both employers approve both students. Neither student declined.
+\par\noindent\begin{tabularx}{\linewidth}{Xcc}
+\toprule \textbf{Student rating} & \textbf{Library} & \textbf{Museum} \\
+\midrule Alex & 5 & 4 \\ Sam & 5 & 1 \\
+\bottomrule
+\end{tabularx}\par
+\vspace{8pt}
+\par\noindent\begin{tikzpicture}[node distance=12mm, every node/.style={minimum width=42mm,minimum height=20mm}]
+\node[box,fill=sand,draw=black] (a) {Alex at Library: 5\\Sam at Museum: 1\\TOTAL 6};
+\node[box,right=of a,fill=mint,draw=black] (b) {Alex at Museum: 4\\Sam at Library: 5\\TOTAL 9};
+\end{tikzpicture}\par
+\vspace{6pt}
+Both results place two students. The second result is chosen because its total rating is higher, even though Alex's own rating is lower.
+
+\pagehead{Final placements · 3 of 3}{Implement and review}
+\sub{In another tool}
+Use an assignment or optimization feature that can enforce the two priorities in order and rearrange earlier choices. Giving each student their favorite available employer one at a time is not equivalent.
+\par\noindent\begin{tikzpicture}[node distance=9mm, every node/.style={minimum width=40mm,minimum height=16mm}]
+\node[box] (a) {Eligible choices\\and capacities};
+\node[box,right=of a] (b) {Find best\\group result};
+\node[box,right=of b] (c) {Review and\\approve};
+\draw[arr] (a.east)--(b.west); \draw[arr] (b.east)--(c.west);
+\end{tikzpicture}\par
+If several results place the same number of students and have the same total rating, the application picks one. Another tool may choose a different result that is equally good under these rules.
+\sub{Coordinator review}
+Show each student's employer and role, or unmatched status. A student can remain unmatched because feedback is missing or negative, no role fits, places are full, or the group result uses the available places elsewhere. Eligibility does not guarantee a place.
+The coordinator can change a placement or mark a student unmatched. Manual placements must still satisfy eligibility and capacity. Review and approve the result.
+
+\textbf{When information changes.} Changes to feedback, relevant interests, employer information or participation can clear the matching or approval. Generate and review again when needed. Regenerating replaces manual changes after confirmation.
+
+\pagehead{Design decisions}{Core design decisions}
+The application supports the existing internship process with a desktop workspace, familiar spreadsheets and coordinator review.
+\sub{Desktop application with Electron and React}
+Electron packages the app for desktop use. React builds the interface. This supports a shared codebase across Windows, macOS and Linux, with access to local files through the desktop application.
+\sub{Work with the existing Excel process}
+Import existing student and employer tracker sheets, then export a new workbook that can be reviewed and re-imported. The original tracker stays the source for information outside the app. Its worksheets are not copied into the export.
+\par\noindent\begin{tikzpicture}[node distance=9mm, every node/.style={minimum width=40mm,minimum height=15mm}]
+\node[box] (a) {Excel tracker\\import};
+\node[box,right=of a] (b) {Local workspace\\review \& match};
+\node[box,right=of b] (c) {Excel export\\review or re-import};
+\draw[arr] (a.east)--(b.west); \draw[arr] (b.east)--(c.west);
+\end{tikzpicture}\par
+\sub{Local work and human control}
+Changes persist on the computer between sessions. Coordinators can review and adjust schedules and placements before approval. Validation flags conflicts and prevents invalid imports or exports.
+\sub{Separate interface from file access}
+The React interface runs in a sandbox. A limited bridge sends file requests to Electron's main process, keeping operating-system access out of the interface.
+\sub{Automated builds and releases}
+GitHub Actions checks formatting, lint, types and unit tests. On the main branch it builds and tests the packaged app. Successful pushes publish a GitHub Release with a Windows installer (\texttt{.exe}), a universal macOS disk image (\texttt{.dmg}) and a Linux AppImage. Releases are available under GitHub's \textbf{Releases} page.
+
+\end{document}

@@ -1,0 +1,337 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.72in,top=0.78in,bottom=0.72in]{geometry}
+\usepackage{fontspec}
+\setmainfont[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]{texgyrepagella}
+\setsansfont[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]{texgyreheros}
+\setmonofont[Extension=.otf,UprightFont=*-regular]{lmmono10}
+\usepackage{microtype,graphicx,xcolor,tabularx,array,booktabs,fancyhdr,tikz}
+\usepackage[colorlinks=true,linkcolor=teal,urlcolor=teal,bookmarksopen=true]{hyperref}
+\hypersetup{pdftitle={Jeffco Internship Matching - User Manual},pdfauthor={JCIM},pdfsubject={Coordinator workflows for JCIM 0.1.0}}
+\definecolor{ink}{HTML}{17283E}
+\definecolor{teal}{HTML}{116661}
+\definecolor{quiet}{HTML}{4B5F70}
+\definecolor{line}{HTML}{CDDBE2}
+\definecolor{wash}{HTML}{EAF4F3}
+\definecolor{coral}{HTML}{A92D47}
+\definecolor{warm}{HTML}{F9EEF0}
+\color{ink}
+\graphicspath{{images/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\headheight}{15pt}
+\setlength{\fboxsep}{0pt}
+\setlength{\arrayrulewidth}{0.55pt}
+\renewcommand{\headrulewidth}{0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\scriptsize\bfseries\color{teal} JEFFCO INTERNSHIP MATCHING}
+\fancyhead[R]{\sffamily\scriptsize\color{quiet} COORDINATOR MANUAL}
+\fancyfoot[L]{\sffamily\scriptsize\color{quiet} JCIM 0.1.0 \hspace{0.7em} / \hspace{0.7em} USER GUIDE}
+\fancyfoot[R]{\sffamily\small\bfseries\color{teal}\thepage}
+\renewcommand{\footrulewidth}{0.4pt}
+\newcommand{\ui}[1]{\textsf{\textbf{#1}}}
+\newcommand{\band}[1]{{\sffamily\scriptsize\bfseries\color{teal}\MakeUppercase{#1}}\par}
+\newcommand{\chapterpage}[3]{%
+  \clearpage\phantomsection\label{#1}%
+  \pdfbookmark[0]{#3}{bookmark-#1}%
+  \band{#2}\vspace{3pt}%
+  {\raggedright\fontsize{27}{31}\selectfont\bfseries #3\par}%
+  \vspace{7pt}{\color{line}\hrule}\vspace{7pt}}
+\newcounter{capture}
+\newlength{\photomax}
+\setlength{\photomax}{420pt}
+\newcommand{\photo}[3][0.99\linewidth]{%
+  \refstepcounter{capture}\par\smallskip
+  {\centering\fcolorbox{line}{white}{\includegraphics[width=#1,height=\photomax,keepaspectratio]{#2.png}}\par}%
+  \vspace{3pt}{\sffamily\fontsize{8.4}{10}\selectfont\color{quiet}%
+    \textbf{FIGURE \thecapture}\hspace{0.75em}#3\par}\smallskip}
+\newcommand{\pin}[1]{\tikz[baseline=(m.base)]{\node[circle,fill=coral,text=white,
+    inner sep=0pt,minimum size=14pt,font=\sffamily\scriptsize\bfseries](m){#1};}}
+\newcommand{\call}[3]{\par\noindent\hangindent=21pt\hangafter=1
+  \makebox[21pt][l]{\pin{#1}}\ui{#2}\enspace #3\par}
+\newcommand{\sub}[1]{\par\medskip{\sffamily\bfseries\color{teal}#1\par}\nopagebreak}
+\newcommand{\panel}[3]{%
+  \par\medskip\noindent\colorbox{#1}{\begin{minipage}{\linewidth}%
+  \vspace{8pt}\hspace{10pt}\begin{minipage}{\dimexpr\linewidth-20pt\relax}\raggedright
+    \ui{#2}\par #3
+  \end{minipage}\par\vspace{8pt}\end{minipage}}\par}
+\newcommand{\tip}[2]{\panel{wash}{#1}{#2}}
+\newcommand{\alert}[2]{\panel{warm}{#1}{#2}}
+\newcommand{\spread}[3]{\par\medskip\noindent
+  \begin{minipage}[t]{0.545\textwidth}\setlength{\photomax}{252pt}\vspace{0pt}#1\end{minipage}\hfill
+  \begin{minipage}[t]{0.405\textwidth}\raggedright\vspace{0pt}#2\end{minipage}\par\medskip #3}
+\newcommand{\route}[2]{\hyperref[#1]{#2}\dotfill\ \pageref*{#1}\par}
+\newcommand{\jump}[2]{\hyperref[#1]{#2}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{document}
+\thispagestyle{empty}
+\pdfbookmark[0]{Cover}{cover}
+\vspace*{0.38in}
+{\color{teal}\rule{0.78in}{3pt}}\par\vspace{12pt}
+\band{JCIM 0.1.0 \hspace{1em} / \hspace{1em} COORDINATOR EDITION}
+\vspace{8pt}
+{\fontsize{47}{49}\selectfont\bfseries Jeffco Internship\\ Matching\par}
+\vspace{10pt}
+{\sffamily\fontsize{23}{28}\selectfont\color{teal} User Manual\par}
+\vspace{15pt}
+{\large A field guide for internship coordinators, from the first\\ workbook import through interview day and final placements.\par}
+\vspace{19pt}
+\photo{schedule-grid}{The interview grid groups students by wave, round, and employer. See page \pageref{grid} for the numbered controls.}
+\vfill
+{\color{line}\hrule}\vspace{8pt}
+{\sffamily\small\color{quiet} Illustrated with the live JCIM desktop interface and fictional practice records.\par}
+
+\chapterpage{contents}{Using this guide}{Contents and quick start}
+Where a screenshot has numbered markers, they correspond to the instructions beside or below it. Follow the guide in order for a new cycle, or use the links below to jump to a task.
+\sub{Start a workspace}
+\route{start}{Open JCIM and import a tracker}
+\route{students}{Find, add, and remove students}
+\route{interests}{Review interests and feedback}
+\route{employers}{Set up employers and roles}
+\sub{Plan interview day}
+\route{waves}{Set the date and organize waves}
+\route{grid}{Read the grid and set round limits}
+\route{edits}{Move, add, and remove interviews}
+\route{schedule-approval}{Resolve scheduling issues and approve}
+\sub{Make internship placements}
+\route{feedback}{Enter interview feedback}
+\route{matching}{Generate and explain matches}
+\route{placements}{Review and override placements}
+\route{history}{Approve matching and review history}
+\sub{Keep and recover work}
+\route{export}{Export and reopen a workbook}
+\route{recover}{Switch workbooks or clear the workspace}
+\route{trouble}{Troubleshooting}
+\route{checklist}{Coordinator checklists and terminology}
+\vfill
+\tip{First run}{Open JCIM, import the tracker, and review students and employers. Confirm internship capacity, organize waves, generate and approve the schedule, enter feedback, then generate and approve matching. Export at each handoff.}
+
+\chapterpage{start}{Workspace setup}{Open JCIM and import a tracker}
+Install the JCIM package provided for your platform. On Windows, run the setup executable and open JCIM from Start. On macOS, open the disk image and drag JCIM to Applications. On Linux, make the AppImage executable and launch it. The app opens to \ui{Students}.
+\photo{welcome}{First launch and the persistent workspace controls.}
+\call{1}{Workspace pages}{Use \ui{Students}, \ui{Interview Schedule}, \ui{Matching}, and \ui{Employers} to move between tasks.}
+\call{2}{Workbook source}{After import, verify the filename and import time here. Edits are saved to the local JCIM workspace as you work.}
+\call{3}{Import workbook}{Choose a legacy internship tracker or a previous JCIM export in \texttt{.xlsx} format. The legacy tracker needs \ui{Student Good Fit} and \ui{Employer Good Fit} worksheets. Where matching source records exist, JCIM also brings in school, interests, and employer information.}
+\call{4}{New student}{Use this to start with manual entry or add people missing from an imported tracker.}
+\sub{Check the result}
+After import, confirm the student list and then open \ui{Employers} to verify participation and capacity. Read any import notes at the top of the page before dismissing them. If JCIM points to a sheet or cell, use that location to correct the workbook and try again.
+\tip{Using an existing workspace}{Export a checkpoint before importing a different workbook. See \jump{recover}{Switch workbooks or clear the workspace} for the replacement prompt.}
+
+\chapterpage{students}{Workspace setup / Students}{Find, add, and remove students}
+\photo{students}{Use the roster filters to narrow the student cards.}
+\call{1}{Search students or schools}{Type part of a name or school. Clear the search box to show all matching interests again.}
+\call{2}{All interests}{Select an industry to filter the roster. Restore \ui{All interests} to remove that filter. Both controls can be used together.}
+\call{3}{Student card}{Open the student's details to review feedback and edit their industries.}
+\spread{\photo{new-student}{Enter the student's information before saving.}}{
+\call{1}{Student name}{Enter a unique name.}
+\call{2}{School}{Optional. A school can determine the student's interview wave.}
+\call{3}{Grade}{Optional. Select any industries of interest below it.}
+\call{4}{Save student}{Return to the roster and check that the card appears.}
+\medskip
+\alert{Remove a student}{Open the card, select \ui{Remove student}, and confirm the name. JCIM removes the student's feedback, interviews, and placement. Removing a placed student clears the matching, so generate and review it again.}
+}{}
+
+\chapterpage{interests}{Workspace setup / Students}{Review interests and feedback}
+\spread{\photo{student-detail}{Student details with industry controls and interview feedback.}}{
+\call{1}{Industries of interest}{Check or uncheck options. To add one, choose \ui{Other — add an industry} and type its name.}
+\call{2}{Save industries}{Save before closing the student record. The new option becomes available to students and employers.}
+\call{3}{Interview feedback}{Review the employer, round, student rating, and employer response. Use \ui{Matching} to edit the rating or response.}
+\call{4}{Remove student}{Opens a confirmation.}
+\call{5}{Done}{Closes the record.}
+}{
+\sub{Manage the shared industry list}
+JCIM combines student interests and employer industries into one list. Names are deduplicated across differences in case and extra spaces. In student details, the \ui{×} beside an industry opens a separate confirmation to remove that option from the entire workspace, including students and employers that use it. To remove an interest from a single student, uncheck it and save.
+}
+\sub{Find text in any view}
+Use \ui{Ctrl+F} on Windows or Linux, or \ui{Command+F} on macOS, then type visible text. Press \ui{Enter} for the next match, \ui{Shift+Enter} for the previous match, or \ui{Esc} to close the bar.
+\photo[0.84\linewidth]{find}{The student card (1) contains the searched text. Use the Find field (2), Next match (3), or Close find (4).}
+
+\chapterpage{employers}{Workspace setup / Employers}{Set up employers and roles}
+\photo[0.92\linewidth]{employers}{Employer cards, participation, and filters.}
+\call{1}{New employer}{Enter a unique employer name. New employers start active.}
+\call{2}{Search and filter}{Search by name or industry. Use the status menu to see all, active, or inactive employers.}
+\call{3}{Capacity and Interviews}{Inspect internship places and the count of feedback records for the employer.}
+\call{4}{Edit}{Open the employer form to change industry, capacity, or roles.}
+\call{5}{Active}{Switch participation on or off. Deactivation removes that employer's scheduled interviews. Its record and feedback remain available in the workspace and exports. Participation changes clear matching and reset approvals.}
+\spread{\setlength{\photomax}{222pt}\photo{employer-editor}{Role syntax in the employer editor.}}{
+\call{1}{Industry}{Choose an option or use \ui{Other — add an industry}.}
+\call{2}{Capacity}{Enter confirmed internship places as a whole number. Use zero when unconfirmed.}
+\call{3}{Roles}{Optionally list role titles, tags, and places. Listed places determine total capacity.}
+\call{4}{Save employer}{Saving clears existing matching.}
+\medskip
+\small \texttt{Software Engineering [Software]: 2} offers two places to students interested in Software. Use commas between roles and between tags inside brackets. With no tags, the role title serves as its interest tag. Leave roles blank for general placements.
+}{}
+
+\chapterpage{waves}{Interview day / Set up}{Set the date and organize waves}
+A \textbf{wave} groups students who interview during the same block. A \textbf{round} is a slot within that wave in which employers can interview students in parallel.
+\photo{schedule-setup}{The controls above the interview grid.}
+\call{1}{Generate schedule}{Use after reviewing employers, waves, and limits. With no waves, JCIM creates Wave 1.}
+\call{2}{New wave}{Open the wave editor to group schools or individual students.}
+\call{3}{Interview date}{Enter the day of the event. Approval requires a date.}
+\spread{\photo{wave}{Assign schools and individual students in the wave editor.}}{
+\call{1}{Wave name}{Use a name that identifies the group.}
+\call{2}{Rounds}{New waves default to three. Generation needs at least three for waves receiving students.}
+\call{3}{School}{Place each school in its planned wave.}
+\call{4}{Student}{Use an individual assignment to override that student's school.}
+\call{5}{Save wave}{Return to the grid. Students without an assignment go to the first wave during generation.}
+}{
+To revise an existing wave, use its pencil in the grid. \ui{Remove wave} removes that wave's school and student assignments and scheduled interviews after confirmation.
+}
+
+\chapterpage{grid}{Interview day / Read the grid}{Read the grid and set round limits}
+{\setlength{\photomax}{205pt}\photo{schedule-grid}{Read along the round row to see which students interview with each employer.}}
+\call{1}{School colors}{Use the legend to identify schools. Student chips carry their school's color.}
+\call{2}{Employer column}{The heading shows the employer and its per-round limit. The adjacent pencil opens interview settings.}
+\call{3}{Round row}{Read the wave and round down the left side. Scroll the grid to reach additional employers or rounds.}
+\call{4}{Student chip}{Each chip is one scheduled interview in its employer column and round row.}
+\call{5}{Wave pencil}{Edit the wave's name, rounds, or assigned schools and students.}
+\spread{\setlength{\photomax}{148pt}\photo{interview-limit}{Set the interview limit for one employer.}}{
+\call{1}{Students per round}{Enter the employer's simultaneous interview limit. The default is three.}
+\call{2}{Save employer settings}{Apply the limit. If existing interviews exceed it, use the issue list to repair the grid.}
+\medskip
+\tip{Two different numbers}{\ui{Students per round} controls interview-day throughput. \ui{Capacity} on the Employers page controls the number of internship places.}
+}{}
+
+\chapterpage{edits}{Interview day / Make changes}{Move, add, and remove interviews}
+{\setlength{\photomax}{184pt}\photo{schedule-edit}{The grid in edit mode.}}
+\call{1}{Edit schedule / Done editing}{Enter edit mode before moving chips or opening their pencils. Select \ui{Done editing} when the edits are complete.}
+\call{2}{Add interview}{Open a blank interview editor, or select an add control inside a specific grid cell.}
+\call{3}{Interview pencil}{Open the selected interview. You can also drag its chip to a different employer column, wave, or round. JCIM shows a reason if the move would cause a conflict.}
+\spread{\setlength{\photomax}{198pt}\photo{interview-editor}{Choose an exact location for an existing interview.}}{
+\call{1}{Student}{Choose the student.}
+\call{2}{Employer}{Choose the destination employer.}
+\call{3}{Wave}{Choose the interview block.}
+\call{4}{Round}{Enter a round in that wave.}
+\call{5}{Remove from schedule}{Remove this interview from the grid.}
+\call{6}{Save interview}{Apply the change or read any conflict shown in the editor.}
+\medskip
+New student–employer pairs create pending feedback records. Review \ui{Matching} after changes if you need to enter feedback for a new pair.
+}{}
+
+\chapterpage{schedule-approval}{Interview day / Approve}{Resolve scheduling issues and approve}
+\photo{schedule-issues}{Lowering an employer's limit can expose overbooked cells.}
+\call{1}{Scheduling issues}{Read the employer, wave, and round in each error. Move an interview, restore a valid limit, or add rounds and reschedule as appropriate. A duplicate student in a round or an interview beyond the wave’s round count also needs correction.}
+\call{2}{Approve schedule}{Set the \ui{Interview date}, finish editing, and select \ui{Approve schedule}. Verify the page shows \ui{Schedule approved}. Review and approve again after schedule changes.}
+\sub{Generate a fresh schedule}
+JCIM generates three interviews with distinct employers per student, each in a different round. It needs at least three active employers and sufficient openings in the assigned wave. Generation favors employer industries, role titles, or tags that align with student interests and spreads the remaining interviews across employers with fewer bookings.
+\alert{Replace schedule}{Generating again with an existing grid asks for confirmation. Replacement rebuilds the interview grid and overwrites manual moves while keeping wave assignments and employer limits. Export a checkpoint if you want to keep the current grid.}
+\sub{Wave placement notes}
+A student scheduled outside the wave assigned to their school or to them individually produces a note. Review each note before approval. If the exception is intentional, you can approve and export with the note in place. Scheduling conflicts must be resolved before approval or export.
+
+\chapterpage{feedback}{Final matching / Record results}{Enter interview feedback}
+Open \ui{Matching} and choose \ui{View employer approvals}. Use the board to enter feedback after interviews or correct ratings and responses from the tracker.
+\photo{feedback}{Matching in edit mode, with the rating and employer response controls exposed.}
+\call{1}{Edit matching / Done editing}{Enter edit mode. Select \ui{Done editing} to leave it. Edits apply as you change the controls.}
+\call{2}{Feedback status}{Check whether the employer approved, declined, or has feedback pending. An imported student decline is also shown on the card. Expand \ui{Employer notes} when available.}
+\call{3}{Student rating}{Choose \ui{Not rated} or a preference from 1 to 5, where 5 is highest.}
+\call{4}{Employer response}{Choose \ui{Pending}, \ui{Approved}, or \ui{Declined}.}
+\call{5}{Matched}{Use this checkbox when assigning placements manually. Record feedback first, then generate matching before applying overrides.}
+\tip{After a feedback change}{A rating or response edit clears generated and manual placements and resets matching approval. Generate and review a new result after updating the feedback.}
+
+\chapterpage{matching}{Final matching / Generate}{Generate and explain matches}
+\photo{matching}{The employer approvals board with a generated placement explanation.}
+\call{1}{Generate matching / Re-run matching}{Build the proposed placements. If you have made manual changes, re-running asks whether to replace them.}
+\call{2}{Approve matching}{Use after reviewing the employer board and student list.}
+\call{3}{Matching views}{Switch between employer approvals, the student list, and edit history. Use \ui{How matching works} for the rules summary.}
+\call{4}{Employer or role column}{Read the filled and available places. Employers with roles can have multiple columns. A column labeled \ui{Interests match no role} identifies students whose interests fit none of the employer's roles.}
+\call{5}{Why this placement?}{Expand a generated match to see the explanation. Where available, expand \ui{Why not here?} on an alternative card.}
+\sub{What makes a placement eligible}
+JCIM uses the latest feedback for each student–employer pair. The employer must be active, have available internship capacity, and have approved the student. The student must have a valid rating for the employer and must not have declined it. A named role also requires a student interest matching one of its tags or, if no tags were entered, its title. JCIM places as many students as possible, then maximizes the sum of their ratings across those placements.
+
+\chapterpage{placements}{Final matching / Review by student}{Review and override placements}
+\photo{placements}{The student view shows each placement or unmatched outcome.}
+\call{1}{View matched students}{Open the student list. The tab count summarizes placed students out of the whole roster.}
+\call{2}{Why matched? / Why unmatched?}{Expand the outcome to inspect eligible alternatives, role fit, capacity, or other reasons relevant to that student.}
+\call{3}{Student row}{Review each student's result, including students who received no placement.}
+\photo{manual-placement}{The placement dropdown and the status of a manual change.}
+\call{1}{Edit matching / Done editing}{Turn on edit mode.}
+\call{2}{Placement dropdown}{Choose an eligible employer or role, or select \ui{Unmatched} to remove a placement. The employer board also supports overrides using the \ui{Matched} checkboxes. Capacity and eligibility checks still apply.}
+\call{3}{Manual status}{Look for \ui{Manually placed} or \ui{Manually unmatched}. Review the revised list before approving.}
+
+\chapterpage{history}{Final matching / Sign off}{Approve matching and review history}
+Finish reviewing the placements and click \ui{Approve matching}. Confirm that the button shows \ui{Matching approved}. If you revise a placement, review and approve the new result again.
+\photo{history}{A matching approval groups the preceding changes in Edit history.}
+\call{1}{Edit history}{Open the matching change log from the tab strip.}
+\call{2}{Approval group}{Read the approval time and change count. Changes pending approval appear above approved groups.}
+\call{3}{Change entry}{Inspect generation, matching resets, feedback edits, and manual placement changes. Where applicable, the entry shows the old and new values.}
+\alert{History lives in the workspace}{JCIM exports carry placements and approval flags. The local edit history and the comparison with the last generated matching are omitted from the workbook. Review the history before replacing or clearing the workspace.}
+
+\chapterpage{export}{Workbooks / Save and hand off}{Export and reopen a workbook}
+\photo{workbook-actions}{The workspace toolbar is available on every page.}
+\call{1}{Workbook source}{Check which workspace you are viewing before exporting.}
+\call{2}{Clear workspace}{Use only when you intend to start with an empty workspace.}
+\call{3}{Import workbook}{Select a legacy tracker with \ui{Student Good Fit} and \ui{Employer Good Fit}, or a complete JCIM export. A successful import replaces the workspace and opens \ui{Students}.}
+\call{4}{Export workbook}{Choose a destination and save as \texttt{.xlsx}. JCIM always writes the current JCIM format, even if you imported a legacy tracker. Use a new filename to keep the original tracker and its worksheets.}
+\sub{What the Excel export contains}
+\photo{./6496}{The \ui{Read me} worksheet in Excel shows when the workbook was saved, its import source, and how to edit and re-import the export.}
+The workbook contains eight worksheets. \ui{Read me} is the guide. \ui{JCIM Students} and \ui{JCIM Employers} hold the roster and employer setup. \ui{JCIM Waves} and \ui{JCIM Schedule} hold wave assignments and interviews by round. \ui{JCIM Feedback} holds interview responses. \ui{JCIM Matches} holds placements, and \ui{JCIM Settings} holds the interview date, approval flags, and industry list.
+\sub{Edit a copy in Excel and re-import it}
+JCIM loads workspace data from the seven \ui{JCIM} worksheets. Keep their names and row 1 headings as exported. Edit rows below the headings and keep student, employer, and wave references consistent. Use Yes, No, Maybe, or blank for feedback answers. The \ui{Active} column requires Yes or No. Enter the interview date as \texttt{YYYY-MM-DD}. Save the copy as \texttt{.xlsx}, select it with \ui{Import workbook}, and review the restored workspace.
+
+\chapterpage{recover}{Workbooks / Replace or reset}{Switch workbooks or clear the workspace}
+\spread{\photo{replace}{Confirmation when importing into a populated workspace.}}{
+\call{1}{Cancel}{Return to the current workspace. Export a checkpoint before continuing if you need a copy.}
+\call{2}{Choose workbook}{Select the other tracker or JCIM export. A successful import replaces current data and returns to Students. A cancelled file picker or failed import preserves the current workspace.}
+}{
+\sub{Restore a checkpoint}
+Import the latest known-good JCIM export. Check the workbook name, student and employer counts, interview date, and both approval states. Older JCIM exports with interview start times are converted to rounds, with each distinct start time becoming one round within its wave.
+}
+\spread{\photo{clear}{Confirmation before removing the local workspace.}}{
+\call{1}{Cancel}{Keep the current workspace open.}
+\call{2}{Clear workspace}{Confirm to remove local student and employer data, schedules, placements, and history. The app returns to an empty Students page.}
+}{
+\alert{Export before clearing}{Once cleared, the workspace can be recovered from a saved workbook. Files already on disk remain available. Importing the original tracker recovers its source data, while a JCIM export also recovers the schedule and placements saved into it.}
+}
+
+\chapterpage{trouble}{Reference / Troubleshooting}{Troubleshooting}
+Read the banner at the top of the current page. It can include a workbook location, scheduling details, and a fix. Correct the reported issue and retry the operation.\par
+\medskip
+{\small\renewcommand{\arraystretch}{1.43}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\sffamily\bfseries}p{1.72in}Y@{}}
+\toprule
+What you see & What to check\\ \midrule
+Import failed & Check that the workbook opens in Excel and is saved as \texttt{.xlsx}. For a tracker, check the two Good Fit worksheet names. For a JCIM export, restore the original tab and heading names and fix any cell or row named in the message.\\
+Imported with notes & Read each note. For legacy tracker entries, unrecognized yes/no answers can become unknown. Review unmatched entries in the source workbook.\\
+Student missing from roster & Clear the search and restore \ui{All interests}. If the student is still absent, check the import or add the student by hand.\\
+Schedule could not be generated & Confirm that at least three employers are active and waves have at least three rounds. Check the reported wave for insufficient employer openings. Add rounds, increase confirmed interview limits, or split the group.\\
+Grid edit refused & Check the target wave and round, student double-booking, and the employer's per-round limit. Try an open cell or use the interview pencil for an exact move.\\
+Schedule will not approve & Enter an interview date and clear scheduling issues. Review wave placement notes for intentional exceptions.\\
+No capacity available & Open Employers. Confirm participation and enter internship places. If the employer uses roles, verify the role counts.\\
+Student remains unmatched & Check the latest feedback, student rating or decline, active status, role interests, and available places. Expand \ui{Why unmatched?} in the student view.\\
+Export failed & Resolve schedule conflicts. If the destination is locked, close it in Excel. Retry with a writable folder and a new filename.\\
+Changes could not be saved & Export the current workspace before closing the app, then use the export to restore it if needed.\\
+\bottomrule
+\end{tabularx}}
+
+\chapterpage{checklist}{Reference / Checklists}{Coordinator checklists and terminology}
+\sub{Before interview day}
+\begin{itemize}
+\item Verify the tracker import and review warnings.
+\item Check students, schools, and interests. Confirm active employers and their round limits.
+\item Set the interview date, wave assignments, and rounds. Generate and review the grid.
+\item Resolve conflicts, review placement notes, approve the schedule, and export a dated checkpoint.
+\end{itemize}
+\sub{After interviews}
+\begin{itemize}
+\item Confirm internship capacity and role requirements with employers.
+\item Enter ratings and employer responses. Generate matching and review each matched or unmatched result.
+\item Apply any manual placement decisions, review Edit history, and approve the final matching.
+\item Export the approved workspace under a distinct filename and verify that the file opens.
+\end{itemize}
+\sub{Terms used in JCIM}
+{\small\renewcommand{\arraystretch}{1.33}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\sffamily\bfseries}p{1.57in}Y@{}}
+\toprule
+Term & Meaning\\ \midrule
+Workspace & The current JCIM data saved on this computer.\\
+Tracker & The source workbook from which JCIM imports program data.\\
+Wave / round & A group of students and the sequence of interview slots within that group.\\
+Students per round & How many students one employer can interview in one round.\\
+Capacity & The number of internships an employer or role can offer.\\
+Role tag & An industry or interest associated with a particular role.\\
+Student rating & A preference from 1 to 5.\\
+Employer response & The employer's approval, decline, or pending feedback.\\
+Placement & The student's proposed or approved internship assignment.\\
+\bottomrule
+\end{tabularx}}
+\end{document}
