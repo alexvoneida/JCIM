@@ -143,7 +143,7 @@ test('imports, manages employers, schedules, matches, and exports a re-importabl
   await expect(page.getByRole('button', { name: 'Schedule approved' })).toBeDisabled()
   await page.getByRole('button', { name: 'Edit schedule', exact: true }).click()
   await page
-    .getByRole('button', { name: 'Edit interview for Ernest Jones at Mike’s Anchors, round 1' })
+    .getByRole('button', { name: /^Edit interview for Ernest Jones at Mike’s Anchors, round \d+$/ })
     .click()
   await page.getByLabel('Start time', { exact: true }).fill('10:30')
   await page.getByLabel('Interview length override (minutes)', { exact: true }).fill('10')

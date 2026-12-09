@@ -12,7 +12,13 @@ import { scheduleSettings, scheduleIssues, settingsError } from '../../shared/sc
 import IndustryPicker, { OTHER_INDUSTRY } from './IndustryPicker'
 import type { Student } from '../../shared/student'
 import { InterviewResult } from '../../shared/interviewResult'
-import { generateSchedule, latestFeedback, matchingInput, preference } from './workspace-flow'
+import {
+  generateSchedule,
+  latestFeedback,
+  matchingInput,
+  preference,
+  suggestInterviews
+} from './workspace-flow'
 import { canFill, matchInternships } from './matching'
 import {
   canFillRole,
@@ -396,7 +402,7 @@ export default function App() {
     setBusy('import')
     setNotice(null)
     try {
-      const response = await window.api.parseSheet()
+      const response = await window.api.parseSheet(data)
       if (response.status === 'error') showError(response.error)
       if (response.status === 'success') {
         if (response.warnings.length)
@@ -550,16 +556,19 @@ export default function App() {
   function generateInterviews() {
     setConfirmRegenerate(false)
     try {
-      const interviews = generateSchedule(data)
+      // New employers and new students get interviews from student interests first.
+      const { data: paired } = suggestInterviews(data)
+      const interviews = generateSchedule(paired)
       if (!interviews.length) {
         showError({
           title: 'Nothing to schedule',
-          detail: 'No interviews are linked to active employers.',
-          fix: 'Activate employers on the Employers page, or add interviews with Edit schedule.'
+          detail:
+            'No interviews are linked to active employers, and no student’s interests match an active employer’s roles or industry.',
+          fix: 'Check student interests and employer roles or industry, activate employers on the Employers page, or add interviews with Edit schedule.'
         })
         return
       }
-      commit({ ...data, schedule: interviews, scheduleApproved: false })
+      commit({ ...paired, schedule: interviews, scheduleApproved: false })
     } catch (error) {
       showError({
         title: 'Schedule could not be generated',
@@ -1247,10 +1256,11 @@ export default function App() {
         )}
       </main>
       {confirmImport && (
-        <Modal title="Replace current data?" onClose={() => setConfirmImport(false)}>
+        <Modal title="Import a workbook" onClose={() => setConfirmImport(false)}>
           <p>
-            Importing replaces all current students, employers, schedules, and matches. Export first
-            to keep a copy.
+            Importing a JCIM export or the internship tracker replaces all current students,
+            employers, schedules, and matches. Export first to keep a copy. Form responses (student
+            interest, excitement, employer feedback) are added to the current data instead.
           </p>
           <div className="modal-actions">
             <button onClick={() => setConfirmImport(false)}>Cancel</button>
@@ -1338,7 +1348,8 @@ export default function App() {
         <Modal title="Replace the current schedule?" onClose={() => setConfirmRegenerate(false)}>
           <p>
             All interview times and per-interview length overrides will be replaced. Schedule and
-            employer settings are kept.
+            employer settings are kept. Employers and students without interviews yet are paired by
+            student interests and employer roles or industry.
           </p>
           <div className="modal-actions">
             <button onClick={() => setConfirmRegenerate(false)}>Cancel</button>
@@ -1379,7 +1390,7 @@ export default function App() {
                   {i.business}
                   {!data.employers.find((e) => e.name === i.business)?.active && ' (inactive)'}
                 </strong>
-                <p>{[i.position, `Round ${i.wave}`].filter(Boolean).join(' · ')}</p>
+                <p>{[i.position, `Wave ${i.wave}`].filter(Boolean).join(' · ')}</p>
                 <p>
                   Student rating: {preference(i) ? `${i.rank}/5` : 'Not rated'} · Employer:{' '}
                   {i.employerAccept === undefined

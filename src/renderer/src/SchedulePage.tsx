@@ -14,6 +14,7 @@ import {
   employerSettingsError,
   interviewDuration,
   minutes,
+  roundAt,
   scheduleConflict,
   scheduleIssues,
   scheduleSettings,
@@ -160,33 +161,16 @@ export default function SchedulePage({
     const form = new FormData(event.currentTarget)
     const student = field(form, 'student'),
       employer = field(form, 'employer')
-    const round = Number(field(form, 'round'))
-    if (!Number.isSafeInteger(round) || round < 1) {
-      setError('Round must be a whole number of 1 or more.')
-      return
-    }
+    const time = field(form, 'time')
     const durationValue = field(form, 'duration')
     const interview: ScheduledInterview = {
       id: interviewEditor.interview?.id ?? crypto.randomUUID(),
       student,
       employer,
-      time: field(form, 'time'),
-      round,
+      time,
+      // Rounds are shared time slots, so the start time decides the round.
+      round: roundAt(data, time),
       durationMinutes: durationValue ? Number(durationValue) : undefined
-    }
-    if (
-      data.schedule.some(
-        (i) =>
-          i.id !== interview.id &&
-          i.student === student &&
-          i.employer === employer &&
-          i.round === round
-      )
-    ) {
-      setError(
-        `${student} already has round ${round} with ${employer}. Edit that interview, or choose a different round.`
-      )
-      return
     }
     const invalid = scheduleConflict(data.schedule, interview, data)
     if (invalid) {
@@ -200,7 +184,7 @@ export default function SchedulePage({
           ...original,
           interviewResults: [
             ...original.interviewResults,
-            new InterviewResult(student, String(round), employer, '', '', '', '', '0')
+            new InterviewResult(student, '1', employer, '', '', '', '', '0')
           ]
         } as Student)
     onChange({
@@ -532,17 +516,11 @@ export default function SchedulePage({
                   }
                 />
               </label>
-              <label>
-                Round
-                <input
-                  type="number"
-                  name="round"
-                  min="1"
-                  step="1"
-                  defaultValue={interviewEditor.interview?.round ?? 1}
-                />
-              </label>
             </div>
+            <p className="field-help">
+              The round comes from the start time: round 1 starts at {timeLabel(global.start)}, and
+              a new round begins every {global.durationMinutes} minutes for every employer.
+            </p>
             <label>
               Interview length override (minutes)
               <input

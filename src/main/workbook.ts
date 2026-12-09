@@ -1,4 +1,6 @@
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
+import { posix } from 'node:path'
 import { scheduleIssues, scheduleSettings } from '../shared/scheduling'
 import { rememberIndustries } from '../shared/industries'
 import { latestInterviews } from '../shared/feedback'
@@ -81,10 +83,18 @@ const names = {
   feedback: 'JCIM Feedback',
   schedule: 'JCIM Schedule',
   matches: 'JCIM Matches',
-  settings: 'JCIM Settings'
+  settings: 'JCIM Settings',
+  excitement: 'JCIM Excitement',
+  employerFeedback: 'JCIM Employer Feedback'
 }
+// Form exports start with these columns (response ID, times, email, respondent
+// name). They are never used, so JCIM exports leave them out, but tabs pasted
+// straight from a form still import.
+const formColumns = ['ID', 'Start time', 'Completion time', 'Email', 'Name']
+const studentFields = ['Student', 'School', 'Grade', 'Interests']
+
 const headers = {
-  students: ['Student', 'School', 'Grade', 'Interests'],
+  students: studentFields,
   employers: ['Employer', 'Industry', 'Capacity', 'Active'],
   feedback: [
     'Student',
@@ -103,7 +113,18 @@ const headers = {
   ],
   schedule: ['ID', 'Student', 'Employer', 'Time', 'Round'],
   matches: ['Student', 'Employer', 'Student rating'],
-  settings: ['Key', 'Value']
+  settings: ['Key', 'Value'],
+  // Post-interview employer feedback form answers.
+  employerFeedback: [
+    'Student',
+    'Wave',
+    'Employer',
+    'Position',
+    'Can the student get to the location',
+    'Would you offer this student'
+  ],
+  // Post-interview student excitement form answers.
+  excitement: ['Student', 'Employer', 'How excited would you be to work this role?']
 }
 
 const exportHeaders = {
@@ -120,6 +141,9 @@ const exportHeaders = {
   matches: [...headers.matches, 'Role']
 }
 
+// Form names are typed by hand, so match them without case or extra spaces.
+const loose = (value: string) => value.replace(/\s+/g, ' ').trim().toLowerCase()
+
 function requiredSheet(workbook: ExcelJS.Workbook, key: keyof typeof names): ExcelJS.Worksheet {
   const sheet = workbook.getWorksheet(names[key])
   if (!sheet)
@@ -127,6 +151,9 @@ function requiredSheet(workbook: ExcelJS.Workbook, key: keyof typeof names): Exc
       `Required tab “${names[key]}” is missing.`,
       'Import a complete JCIM export. Keep all six JCIM tabs in the workbook.'
     )
+  // Student form headings vary with the question wording, so only the column
+  // positions matter there.
+  if (key === 'students' || key === 'excitement' || key === 'employerFeedback') return sheet
   headers[key].forEach((header, i) => {
     if (text(sheet, 1, i + 1) !== header)
       fail(
@@ -155,32 +182,136 @@ function nonemptyRows(sheet: ExcelJS.Worksheet, visit: (row: number) => void) {
   })
 }
 
+// Columns a form export adds before its questions. Microsoft Forms may also add
+// "Last modified time", so the questions start after whichever of these are present.
+const formMetadata = new Set([...formColumns, 'Last modified time'].map((h) => h.toLowerCase()))
+
+function questionStart(sheet: ExcelJS.Worksheet) {
+  let column = 1
+  while (formMetadata.has(loose(sheet.getCell(1, column).text))) column++
+  // A tab without form columns starts with its own headings. Only a form pasted
+  // without its heading row (a blank or numeric A1) needs the standard offset.
+  if (column > 1) return column
+  const first = sheet.getCell(1, 1).text.trim()
+  return !first || /^\d+$/.test(first) ? formColumns.length + 1 : 1
+}
+
+const isBlankRow = (sheet: ExcelJS.Worksheet, row: number, from: number, count: number) =>
+  Array.from({ length: count }, (_, i) => text(sheet, row, from + i)).every((v) => !v)
+
+function addStudent(data: Workspace, student: Student) {
+  Object.defineProperty(data.students, student.name, {
+    value: student,
+    enumerable: true,
+    configurable: true,
+    writable: true
+  })
+}
+
+// Reads Student, School, Grade, Interests starting at column `first`. Blank rows give undefined.
+function readStudentRow(sheet: ExcelJS.Worksheet, row: number, first: number) {
+  if (isBlankRow(sheet, row, first, 4)) return undefined
+  return Object.assign(new Student(), {
+    name: text(sheet, row, first),
+    school: text(sheet, row, first + 1),
+    grade: text(sheet, row, first + 2) || undefined,
+    interests: text(sheet, row, first + 3)
+      .split(/[;,]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+  })
+}
+
+// Form tabs hold hand-typed names. Resolve them to the workspace's spelling.
+function formNames(
+  data: Workspace,
+  sheet: ExcelJS.Worksheet,
+  row: number,
+  studentCol: number,
+  employerCol: number
+) {
+  const typedStudent = text(sheet, row, studentCol)
+  const typedEmployer = text(sheet, row, employerCol)
+  const student =
+    Object.keys(data.students).find((n) => loose(n) === loose(typedStudent)) ?? typedStudent
+  const employer =
+    data.employers.find((e) => loose(e.name) === loose(typedEmployer))?.name ?? typedEmployer
+  if (!Object.hasOwn(data.students, student))
+    fail(
+      `“${sheet.name}”, row ${row}: student “${student || '(blank)'}” is not in the student list.`,
+      'Import the student interest form first, or correct the spelling in this row.'
+    )
+  if (!data.employers.some((e) => e.name === employer))
+    fail(
+      `“${sheet.name}”, row ${row}: employer “${employer || '(blank)'}” is not in the employer list.`,
+      'Add the employer first, or correct the spelling in this row.'
+    )
+  return { student, employer }
+}
+
+function newInterview(student: string, wave: number, employer: string, rank = 0) {
+  const created = new InterviewResult(student, String(wave), employer, '', '', '', '', String(rank))
+  created.employerPositions = ''
+  created.employerNotes = ''
+  return created
+}
+
+// Employer feedback form row: Student Name, Wave, Employer, Position, Transportation, Offer.
+function applyEmployerFeedback(data: Workspace, sheet: ExcelJS.Worksheet, row: number) {
+  const formStart = questionStart(sheet)
+  if (isBlankRow(sheet, row, formStart, 6)) return false
+  const { student, employer } = formNames(data, sheet, row, formStart, formStart + 2)
+  const wave = number(sheet, row, formStart + 1, 'wave', 1)
+  const position = text(sheet, row, formStart + 3)
+  const transport = bool(sheet, row, formStart + 4)
+  const accept = bool(sheet, row, formStart + 5)
+  const results = data.students[student].interviewResults
+  let matching = results.filter((i) => i.business === employer && i.wave === wave)
+  if (!matching.length) {
+    matching = [newInterview(student, wave, employer)]
+    results.push(matching[0])
+  }
+  for (const result of matching) {
+    if (position) result.position = position
+    result.employerTransport = transport
+    result.employerAccept = accept
+  }
+  return true
+}
+
+// Student excitement form row: Your name, Company name, rating 1 to 5.
+function applyExcitement(data: Workspace, sheet: ExcelJS.Worksheet, row: number) {
+  const formStart = questionStart(sheet)
+  if (isBlankRow(sheet, row, formStart, 3)) return false
+  const { student, employer } = formNames(data, sheet, row, formStart, formStart + 1)
+  const rank = number(sheet, row, formStart + 2, 'excitement rating', 1, 5)
+  const latest = latestInterviews(data.students[student]).find(
+    ({ interview }) => interview.business === employer
+  )?.interview
+  if (latest) latest.rank = rank
+  else {
+    // No feedback row yet: record the rating as a first-wave interview. Schedule
+    // rounds are time slots, not feedback waves.
+    const wave = 1
+    data.students[student].interviewResults.push(newInterview(student, wave, employer, rank))
+  }
+  return true
+}
+
 function readNative(workbook: ExcelJS.Workbook): Workspace {
   const data = emptyWorkspace()
   const students = requiredSheet(workbook, 'students')
+  // Older exports and pasted forms both work: questionStart finds the Student column.
+  const first = questionStart(students)
   nonemptyRows(students, (row) => {
-    const name = text(students, row, 1)
-    if (!name || Object.hasOwn(data.students, name))
+    const student = readStudentRow(students, row, first)
+    if (!student) return
+    if (!student.name || Object.hasOwn(data.students, student.name))
       fail(
-        `“${students.name}”, row ${row}: student name is ${name ? `a duplicate of “${name}”` : 'blank'}.`,
+        `“${students.name}”, row ${row}: student name is ${student.name ? `a duplicate of “${student.name}”` : 'blank'}.`,
         'Give each student a unique, nonempty name.'
       )
-    const student = new Student()
-    Object.assign(student, {
-      name,
-      school: text(students, row, 2),
-      grade: text(students, row, 3) || undefined,
-      interests: text(students, row, 4)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    })
-    Object.defineProperty(data.students, name, {
-      value: student,
-      enumerable: true,
-      configurable: true,
-      writable: true
-    })
+    addStudent(data, student)
   })
   const employers = requiredSheet(workbook, 'employers')
   nonemptyRows(employers, (row) => {
@@ -286,6 +417,13 @@ function readNative(workbook: ExcelJS.Workbook): Workspace {
         : undefined
     })
   })
+  // Older exports have no form tabs. Their data then comes from JCIM Feedback only.
+  // Employer feedback is applied first, so a new wave it adds is the latest for excitement.
+  const employerFeedback = workbook.getWorksheet(names.employerFeedback)
+  if (employerFeedback)
+    nonemptyRows(employerFeedback, (row) => applyEmployerFeedback(data, employerFeedback, row))
+  const excitement = workbook.getWorksheet(names.excitement)
+  if (excitement) nonemptyRows(excitement, (row) => applyExcitement(data, excitement, row))
   const matches = requiredSheet(workbook, 'matches')
   nonemptyRows(matches, (row) => {
     const student = text(matches, row, 1)
@@ -423,9 +561,84 @@ function checkReferences(
     )
 }
 
-export function readWorkbook(workbook: ExcelJS.Workbook): {
+type FormKind = 'students' | 'excitement' | 'employerFeedback'
+
+// A form export starts with Id, Start time, Completion time, Email, Name (and maybe
+// Last modified time). The question headings after those say which form it is.
+function formKind(sheet: ExcelJS.Worksheet): FormKind | undefined {
+  if (loose(sheet.getCell(1, 1).text) !== 'id') return undefined
+  const start = questionStart(sheet)
+  const questions = Array.from({ length: 6 }, (_, i) => loose(sheet.getCell(1, start + i).text))
+  if (questions.some((q) => q.includes('would you offer')) || questions.includes('wave'))
+    return 'employerFeedback'
+  if (questions.some((q) => q.includes('excited'))) return 'excitement'
+  if (questions.slice(0, 4).every(Boolean)) return 'students'
+  return undefined
+}
+
+// Merges form responses into the current workspace. Rows that cannot be used
+// are skipped with a note, so one typo does not block the rest of the form.
+function readForms(
+  forms: { sheet: ExcelJS.Worksheet; kind: FormKind }[],
+  current: Workspace
+): { workspace: Workspace; warnings: string[] } {
+  const data = structuredClone(current)
+  const warnings: string[] = []
+  const counts = { students: 0, excitement: 0, employerFeedback: 0 }
+  const order: FormKind[] = ['students', 'employerFeedback', 'excitement']
+  for (const kind of order)
+    for (const { sheet } of forms.filter((f) => f.kind === kind))
+      nonemptyRows(sheet, (row) => {
+        try {
+          if (kind === 'students') {
+            const student = readStudentRow(sheet, row, questionStart(sheet))
+            if (!student) return
+            if (!student.name)
+              fail(`“${sheet.name}”, row ${row}: student name is blank.`, 'Fill in the name.')
+            const existing = Object.values(data.students).find(
+              (s) => loose(s.name) === loose(student.name)
+            )
+            // A later response from the same student replaces their earlier answers.
+            if (existing)
+              Object.assign(existing, {
+                school: student.school,
+                grade: student.grade,
+                interests: student.interests
+              })
+            else addStudent(data, student)
+            counts.students++
+          } else if (
+            kind === 'employerFeedback'
+              ? applyEmployerFeedback(data, sheet, row)
+              : applyExcitement(data, sheet, row)
+          )
+            counts[kind]++
+        } catch (error) {
+          if (!(error instanceof WorkbookIssue)) throw error
+          warnings.push(`${error.issue.detail} This row was skipped. ${error.issue.fix}`)
+        }
+      })
+  // New ratings or employer answers can change the best matches.
+  if (counts.excitement || counts.employerFeedback) data.matchingApproved = false
+  const summary = [
+    counts.students && `${counts.students} student responses`,
+    counts.employerFeedback && `${counts.employerFeedback} employer feedback responses`,
+    counts.excitement && `${counts.excitement} excitement ratings`
+  ].filter(Boolean)
+  warnings.unshift(
+    `Added ${summary.join(', ') || 'no responses'} to the current data. Nothing else was changed.`
+  )
+  return { workspace: rememberIndustries(data), warnings }
+}
+
+export function readWorkbook(
+  workbook: ExcelJS.Workbook,
+  current: Workspace = emptyWorkspace()
+): {
   workspace: Workspace
   warnings: string[]
+  /** True when form responses were added to `current` instead of replacing it. */
+  merged?: boolean
 } {
   if (workbook.worksheets.some((s) => s.name.startsWith('JCIM ')))
     return { workspace: readNative(workbook), warnings: [] }
@@ -433,10 +646,17 @@ export function readWorkbook(workbook: ExcelJS.Workbook): {
   const warnings: string[] = []
   const studentSheet = workbook.worksheets.find((s) => /student good fit/i.test(s.name))
   const employerSheet = workbook.worksheets.find((s) => /employer good fit/i.test(s.name))
+  if (!studentSheet && !employerSheet) {
+    const forms = workbook.worksheets.flatMap((sheet) => {
+      const kind = formKind(sheet)
+      return kind ? [{ sheet, kind }] : []
+    })
+    if (forms.length) return { ...readForms(forms, current), merged: true }
+  }
   if (!studentSheet || !employerSheet)
     fail(
       `Missing ${!studentSheet ? '“Student Good Fit”' : ''}${!studentSheet && !employerSheet ? ' and ' : ''}${!employerSheet ? '“Employer Good Fit”' : ''} tabs. Found: ${workbook.worksheets.map((s) => `“${s.name}”`).join(', ') || 'no worksheets'}.`,
-      'Choose the full internship tracker with both Good Fit tabs, or a complete JCIM export. CSV and older .xls files are not supported.'
+      'Choose a student interest, excitement, or employer feedback form export, the full internship tracker with both Good Fit tabs, or a complete JCIM export. CSV and older .xls files are not supported.'
     )
   const waves = new Map<number, number>()
   studentSheet.getRow(2).eachCell((cell, col) => {
@@ -692,6 +912,23 @@ export function writeWorkspace(workbook: ExcelJS.Workbook, data: Workspace): Exc
       .addRow([i.id, i.student, i.employer, i.time, i.round, i.durationMinutes ?? ''])
   for (const p of data.placements)
     workbook.getWorksheet(names.matches)!.addRow([p.student, p.company, p.rating, p.role ?? ''])
+  const employerFeedback = workbook.getWorksheet(names.employerFeedback)!
+  for (const student of Object.values(data.students))
+    for (const i of student.interviewResults)
+      if (i.employerAccept !== undefined || i.employerTransport !== undefined)
+        employerFeedback.addRow([
+          student.name,
+          i.wave,
+          i.business,
+          i.position,
+          answer(i.employerTransport),
+          answer(i.employerAccept)
+        ])
+  const excitement = workbook.getWorksheet(names.excitement)!
+  for (const student of Object.values(data.students))
+    for (const { interview } of latestInterviews(student))
+      if (interview.rank >= 1 && interview.rank <= 5)
+        excitement.addRow([student.name, interview.business, interview.rank])
   const settings = workbook.getWorksheet(names.settings)!
   settings.addRows([
     ['Format version', '1'],
@@ -706,6 +943,65 @@ export function writeWorkspace(workbook: ExcelJS.Workbook, data: Workspace): Exc
   // Validate exported data using the same strict rules as a later import.
   readNative(workbook)
   return workbook
+}
+
+const spreadsheetNamespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+
+// Microsoft Forms exports are valid .xlsx files that ExcelJS cannot read:
+// - every spreadsheet element carries a namespace prefix (<x:workbook>, <x:row>),
+//   while ExcelJS only recognises unprefixed names;
+// - docProps/core.xml omits the cp: prefix ExcelJS expects. It only holds
+//   metadata such as the author, so it is dropped;
+// - links between parts use absolute paths (/xl/tables/table1.xml), while
+//   ExcelJS only follows relative ones (../tables/table1.xml).
+async function repairWorkbook(bytes: Buffer | ArrayBuffer) {
+  const zip = await JSZip.loadAsync(bytes)
+  zip.remove('docProps/core.xml')
+  for (const file of zip.file(/\.rels$/)) {
+    // xl/worksheets/_rels/sheet1.xml.rels describes links from xl/worksheets.
+    const from = posix.dirname(posix.dirname(file.name))
+    const rels = await file.async('string')
+    zip.file(
+      file.name,
+      rels.replace(
+        /Target="\/([^"]*)"/g,
+        (_match, target: string) => `Target="${posix.relative(from === '.' ? '' : from, target)}"`
+      )
+    )
+  }
+  for (const file of zip.file(/\.xml$/)) {
+    const xml = await file.async('string')
+    const prefix = xml.match(new RegExp(`xmlns:(\\w+)="${spreadsheetNamespace}"`))?.[1]
+    if (!prefix) continue
+    zip.file(
+      file.name,
+      xml
+        .replace(new RegExp(`<(/?)${prefix}:`, 'g'), '<$1')
+        .replace(`xmlns:${prefix}="${spreadsheetNamespace}"`, `xmlns="${spreadsheetNamespace}"`)
+    )
+  }
+  return zip.generateAsync({ type: 'nodebuffer' })
+}
+
+// ExcelJS declares its own Buffer type, which Node's Buffer type no longer matches.
+async function parseBytes(bytes: Buffer | ArrayBuffer) {
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.load(bytes as unknown as Parameters<ExcelJS.Xlsx['load']>[0])
+  return workbook
+}
+
+// Loads .xlsx bytes, repairing Microsoft Forms exports when ExcelJS rejects them.
+export async function loadWorkbook(bytes: Buffer | ArrayBuffer): Promise<ExcelJS.Workbook> {
+  try {
+    return await parseBytes(bytes)
+  } catch (error) {
+    const repaired = await repairWorkbook(bytes).catch(() => undefined)
+    if (!repaired) throw error
+    // If the repair does not help, report the original problem.
+    return parseBytes(repaired).catch(() => {
+      throw error
+    })
+  }
 }
 
 export function fileError(error: unknown, action: 'import' | 'export', path: string): SheetError {

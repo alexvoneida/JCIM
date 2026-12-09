@@ -2,6 +2,15 @@
 
 Desktop application built with Electron, React, and TypeScript.
 
+
+# FORM LINKS
+https://forms.cloud.microsoft/Pages/DesignPageV2.aspx?origin=NeoPortalPage&subpage=design&id=4AlymbMJI0aaTXavpEpnXIPNrD5U9UVPsH7xn_ei0uNUMFpTQTgzV1pYTjI5UjFIRkNHMVJQRTIxWC4u
+
+https://forms.cloud.microsoft/Pages/DesignPageV2.aspx?origin=NeoPortalPage&subpage=design&id=4AlymbMJI0aaTXavpEpnXIPNrD5U9UVPsH7xn_ei0uNURTZaQVRNQUw1OVBOWjhIRjZUWlUzTFRGTi4u
+
+https://forms.cloud.microsoft/Pages/DesignPageV2.aspx?origin=NeoPortalPage&subpage=design&id=4AlymbMJI0aaTXavpEpnXIPNrD5U9UVPsH7xn_ei0uNUM0pTNjFFM1lSSjZNQjZTMlFYWjVHWjVEQS4u
+
+
 ## Development
 
 Requires Node 24 (see `.nvmrc`), which ships npm 11. npm 10 crashes when adding some of the dev dependencies (`Cannot read properties of null (reading 'edgesOut')`).

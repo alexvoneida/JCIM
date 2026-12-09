@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { emptyWorkspace } from '../shared/workspace'
 import { Student } from '../shared/student'
 import { InterviewResult } from '../shared/interviewResult'
-import { fileError, readWorkbook, writeWorkspace, WorkbookIssue } from './workbook'
+import JSZip from 'jszip'
+import { fileError, loadWorkbook, readWorkbook, writeWorkspace, WorkbookIssue } from './workbook'
 
 function fixture() {
   const data = emptyWorkspace()
@@ -292,4 +293,342 @@ it('round trips employer roles, tags and the role of each placement', async () =
   loaded.getWorksheet('JCIM Matches')!.getCell('D2').value = 'Engineering'
   loaded.getWorksheet('JCIM Employers')!.getCell('C2').value = 5
   expect(() => readWorkbook(loaded)).toThrow(/JCIM Employers.*row 2.*capacity 5/)
+})
+
+// Replaces a JCIM tab with a form export pasted in whole, heading row included.
+function pasteForm(
+  workbook: ExcelJS.Workbook,
+  tab: string,
+  questions: string[],
+  rows: unknown[][]
+) {
+  workbook.removeWorksheet(workbook.getWorksheet(tab)!.id)
+  const sheet = workbook.addWorksheet(tab)
+  sheet.addRow([
+    'ID',
+    'Start time',
+    'Completion time',
+    'Email',
+    'Name',
+    'Last modified time',
+    ...questions
+  ])
+  rows.forEach((row, i) =>
+    sheet.addRow([i + 1, '12/9/26 0:13:40', '12/9/26 0:14:38', 'anonymous', '', '', ...row])
+  )
+  return sheet
+}
+
+const headings = (sheet: ExcelJS.Worksheet) => (sheet.getRow(1).values as unknown[]).slice(1)
+
+it('exports students without the form columns and reads a pasted interest form', () => {
+  const exported = writeWorkspace(new ExcelJS.Workbook(), fixture())
+  const students = exported.getWorksheet('JCIM Students')!
+  expect(headings(students)).toEqual(['Student', 'School', 'Grade', 'Interests'])
+  const alice = (students.getRow(2).values as unknown[]).slice(1)
+  expect(alice).toHaveLength(4)
+  expect(alice[0]).toBe('Alice')
+  expect(alice[3]).toBe('Engineering, Finance')
+  const workbook = writeWorkspace(new ExcelJS.Workbook(), emptyWorkspace())
+  pasteForm(
+    workbook,
+    'JCIM Students',
+    [
+      'What is your name?',
+      'What school do you attend?',
+      'What grade are you in?',
+      'Select all of your interests'
+    ],
+    [['Matthew', 'Mines', '17th', 'Computer Science;Education;']]
+  )
+  expect(readWorkbook(workbook).workspace.students.Matthew).toMatchObject({
+    name: 'Matthew',
+    school: 'Mines',
+    grade: '17th',
+    interests: ['Computer Science', 'Education']
+  })
+})
+
+it('still reads student tabs exported with the blank form columns', () => {
+  const workbook = writeWorkspace(new ExcelJS.Workbook(), emptyWorkspace())
+  workbook.removeWorksheet(workbook.getWorksheet('JCIM Students')!.id)
+  const students = workbook.addWorksheet('JCIM Students')
+  students.addRow([
+    'ID',
+    'Start time',
+    'Completion time',
+    'Email',
+    'Name',
+    'Student',
+    'School',
+    'Grade',
+    'Interests'
+  ])
+  students.addRow([1, '', '', '', '', 'Alice', 'Mines', '12', 'Engineering, Finance'])
+  expect(readWorkbook(workbook).workspace.students.Alice.interests).toEqual([
+    'Engineering',
+    'Finance'
+  ])
+})
+
+it('applies student excitement form ratings to the latest interview with that company', () => {
+  const data = fixture()
+  data.students.Matthew = Object.assign(new Student(), {
+    name: 'Matthew',
+    school: 'Mines',
+    interests: []
+  })
+  data.employers.push({ ...data.employers[0], name: 'Tyler Tech', roles: [] })
+  const workbook = writeWorkspace(new ExcelJS.Workbook(), data)
+  expect(headings(workbook.getWorksheet('JCIM Excitement')!)).toEqual([
+    'Student',
+    'Employer',
+    'How excited would you be to work this role?'
+  ])
+  const excitement = pasteForm(
+    workbook,
+    'JCIM Excitement',
+    ['Your name', 'Company name', 'How excited would you be to work this role?'],
+    [['matthew', 'tyler  tech', 5]]
+  )
+  const imported = readWorkbook(workbook).workspace
+  expect(imported.students.Matthew.interviewResults).toMatchObject([
+    { business: 'Tyler Tech', wave: 1, rank: 5 }
+  ])
+  // Exported ratings round trip through the excitement tab, without form columns.
+  const reexported = writeWorkspace(new ExcelJS.Workbook(), imported)
+  expect(
+    (reexported.getWorksheet('JCIM Excitement')!.getRow(3).values as unknown[]).slice(1)
+  ).toEqual(['Matthew', 'Tyler Tech', 5])
+  expect(readWorkbook(reexported).workspace.students.Matthew.interviewResults).toMatchObject([
+    { rank: 5 }
+  ])
+  excitement.addRow([2, '', '', '', '', '', 'Nobody', 'Tyler Tech', 4])
+  expect(() => readWorkbook(workbook)).toThrow(/JCIM Excitement.*row 3.*Nobody/)
+})
+
+it('applies employer feedback form rows to the interview in that wave', () => {
+  const data = fixture()
+  data.students.Matthew = Object.assign(new Student(), {
+    name: 'Matthew',
+    school: 'Mines',
+    interests: []
+  })
+  data.employers.push({ ...data.employers[0], name: 'Tyler Tech', roles: [] })
+  const workbook = writeWorkspace(new ExcelJS.Workbook(), data)
+  expect(headings(workbook.getWorksheet('JCIM Employer Feedback')!)).toEqual([
+    'Student',
+    'Wave',
+    'Employer',
+    'Position',
+    'Can the student get to the location',
+    'Would you offer this student'
+  ])
+  const sheet = pasteForm(
+    workbook,
+    'JCIM Employer Feedback',
+    [
+      'Student Name',
+      'Wave',
+      'Employer',
+      'Position student interviewed for',
+      'Can the student get to the location',
+      'Would you offer this student'
+    ],
+    [['matthew', 1, 'tyler tech', 'software engineer', 'Yes', 'Yes']]
+  )
+  const imported = readWorkbook(workbook).workspace
+  expect(imported.students.Matthew.interviewResults).toMatchObject([
+    {
+      business: 'Tyler Tech',
+      wave: 1,
+      position: 'software engineer',
+      employerTransport: true,
+      employerAccept: true
+    }
+  ])
+  const reexported = writeWorkspace(new ExcelJS.Workbook(), imported)
+  const rows: unknown[][] = []
+  reexported
+    .getWorksheet('JCIM Employer Feedback')!
+    .eachRow((row) => rows.push((row.values as unknown[]).slice(1)))
+  expect(rows).toContainEqual(['Matthew', 1, 'Tyler Tech', 'software engineer', 'Yes', 'Yes'])
+  expect(readWorkbook(reexported).workspace).toMatchObject(imported)
+  sheet.addRow([2, '', '', '', '', '', 'matthew', 1, 'tyler tech', '', 'Sometimes', 'Yes'])
+  expect(() => readWorkbook(workbook)).toThrow(/JCIM Employer Feedback.*yes\/no/)
+})
+
+describe('standalone form exports', () => {
+  const meta = ['12/9/2026 0:41', '12/9/2026 0:41', 'student@example.edu', 'Matthew Yamamoto']
+  function formBook(headings: string[], ...rows: unknown[][]) {
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet('Sheet1')
+    sheet.addRow(['Id', 'Start time', 'Completion time', 'Email', 'Name', ...headings])
+    rows.forEach((row, i) => sheet.addRow([i + 1, ...meta, ...row]))
+    return workbook
+  }
+
+  it('adds interest form students to the current data without needing other tabs', () => {
+    const current = fixture()
+    const { workspace, warnings, merged } = readWorkbook(
+      formBook(
+        ['What is your name?', 'School', 'Grade', 'Areas of interest'],
+        ['Matthew', 'Mines', '17th', 'Computer Science;Education;'],
+        ['alice', 'Golden High', '12', 'Engineering']
+      ),
+      current
+    )
+    expect(merged).toBe(true)
+    expect(workspace.employers).toEqual(current.employers)
+    expect(workspace.students.Matthew).toMatchObject({
+      school: 'Mines',
+      interests: ['Computer Science', 'Education']
+    })
+    // An existing student is updated, keeping their interviews.
+    expect(workspace.students.Alice).toMatchObject({ school: 'Golden High', grade: '12' })
+    expect(workspace.students.Alice.interviewResults).toEqual(
+      current.students.Alice.interviewResults
+    )
+    expect(warnings[0]).toMatch(/Added 2 student responses/)
+  })
+
+  it('reads a Microsoft Forms export that includes Last modified time', () => {
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet('Sheet1')
+    sheet.addRow([
+      'ID',
+      'Start time',
+      'Completion time',
+      'Email',
+      'Name',
+      'Last modified time',
+      'What is your name?',
+      'What school do you attend?',
+      'What grade are you in?',
+      'Select all of your interests'
+    ])
+    sheet.addRow([
+      1,
+      '12/9/26 0:13:40',
+      '12/9/26 0:14:38',
+      'anonymous',
+      '',
+      '',
+      'Matthew',
+      'Mines',
+      '17th',
+      'Computer Science;Education;'
+    ])
+    sheet.addRow([
+      2,
+      '12/9/26 0:58:36',
+      '12/9/26 0:59:16',
+      'anonymous',
+      '',
+      '',
+      'bob',
+      'mines',
+      '12th',
+      'Automotive;Hospitality;'
+    ])
+    sheet.addRow([
+      3,
+      '12/9/26 0:59:27',
+      '12/9/26 0:59:43',
+      'anonymous',
+      '',
+      '',
+      'joe',
+      'mines',
+      '123th',
+      'Computer Science;Business;'
+    ])
+    const { workspace, warnings } = readWorkbook(workbook, emptyWorkspace())
+    expect(warnings).toEqual([
+      'Added 3 student responses to the current data. Nothing else was changed.'
+    ])
+    expect(Object.keys(workspace.students)).toEqual(['Matthew', 'bob', 'joe'])
+    expect(workspace.students.bob).toMatchObject({
+      school: 'mines',
+      grade: '12th',
+      interests: ['Automotive', 'Hospitality']
+    })
+  })
+
+  it('applies excitement and employer feedback forms and skips rows it cannot match', () => {
+    const current = fixture()
+    const feedback = readWorkbook(
+      formBook(
+        [
+          'Student Name',
+          'Wave',
+          'Employer',
+          'Position student interviewed for',
+          'Can the student get to the location',
+          'Would you offer this student'
+        ],
+        ['alice', 2, 'aero', 'Engineer', 'Yes', 'No'],
+        ['Nobody', 1, 'Aero', '', 'Yes', 'Yes']
+      ),
+      current
+    )
+    expect(feedback.workspace.students.Alice.interviewResults.at(-1)).toMatchObject({
+      business: 'Aero',
+      wave: 2,
+      employerTransport: true,
+      employerAccept: false
+    })
+    expect(feedback.warnings).toHaveLength(2)
+    expect(feedback.warnings[1]).toMatch(/Sheet1.*row 3.*Nobody.*skipped/)
+    const rated = readWorkbook(
+      formBook(
+        ['Your name', 'Company name', 'How excited would you be to work this role?'],
+        ['ALICE', 'Aero', 2]
+      ),
+      feedback.workspace
+    ).workspace
+    expect(rated.students.Alice.interviewResults.at(-1)).toMatchObject({ wave: 2, rank: 2 })
+    expect(rated.matchingApproved).toBe(false)
+  })
+
+  it('still explains what to choose when a sheet is not a recognised form', () => {
+    const workbook = new ExcelJS.Workbook()
+    workbook.addWorksheet('Sheet1').addRow(['Something', 'Else'])
+    expect(() => readWorkbook(workbook)).toThrow(/Found: “Sheet1”/)
+  })
+})
+
+it('opens Microsoft Forms files that ExcelJS cannot read as written', async () => {
+  const source = new ExcelJS.Workbook()
+  source.addWorksheet('Sheet1').addRow(['ID', 'Start time'])
+  const zip = await JSZip.loadAsync(await source.xlsx.writeBuffer())
+  // Forms omits the cp: prefix in its document properties...
+  zip.file(
+    'docProps/core.xml',
+    '<?xml version="1.0" encoding="utf-8"?><coreProperties xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"><dc:creator></dc:creator><lastModifiedBy></lastModifiedBy></coreProperties>'
+  )
+  // ...and prefixes every spreadsheet element with x:.
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+  for (const file of zip.file(/^xl\/.*\.xml$/)) {
+    const xml = await file.async('string')
+    if (!xml.includes(`xmlns="${main}"`)) continue
+    zip.file(
+      file.name,
+      xml
+        .replace(/<(\/?)(?![?!])([A-Za-z]+)([\s>/])/g, '<$1x:$2$3')
+        .replace(`xmlns="${main}"`, `xmlns:x="${main}"`)
+    )
+  }
+  // ...and links parts with absolute paths.
+  const rels = await zip.file('xl/_rels/workbook.xml.rels')!.async('string')
+  zip.file('xl/_rels/workbook.xml.rels', rels.replace(/Target="(?!\/)/g, 'Target="/xl/'))
+  const bytes = await zip.generateAsync({ type: 'nodebuffer' })
+  await expect(new ExcelJS.Workbook().xlsx.load(bytes as never)).rejects.toThrow()
+  const workbook = await loadWorkbook(bytes)
+  expect(workbook.getWorksheet('Sheet1')!.getCell('A1').text).toBe('ID')
+  expect(workbook.getWorksheet('Sheet1')!.getCell('B1').text).toBe('Start time')
+})
+
+it('still reports files that are not workbooks at all', async () => {
+  await expect(loadWorkbook(Buffer.from('not a zip'))).rejects.toThrow()
 })

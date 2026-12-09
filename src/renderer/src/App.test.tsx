@@ -122,14 +122,15 @@ it('edits overall and employer settings, aligns simultaneous students, and persi
   fireEvent.click(screen.getAllByRole('button', { name: 'Generate schedule' })[0])
   const cards = app.container.querySelectorAll<HTMLElement>('.timetable-interview')
   expect(cards).toHaveLength(2)
-  expect(cards[0].dataset.start).toBe('09:15')
-  expect(cards[1].dataset.start).toBe('09:15')
+  // Aero opens at 9:15, so its first shared 20-minute round is 9:20 (round 2).
+  expect(cards[0].dataset.start).toBe('09:20')
+  expect(cards[1].dataset.start).toBe('09:20')
   expect(cards[0].style.gridRow).toBe(cards[1].style.gridRow)
   expect(cards[0].style.marginLeft).not.toBe(cards[1].style.marginLeft)
   fireEvent.change(screen.getByLabelText('Interview date'), { target: { value: '2026-10-15' } })
   fireEvent.click(screen.getByRole('button', { name: 'Approve schedule' }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit schedule' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Edit interview for Bob at Aero, round 1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit interview for Bob at Aero, round 2' }))
   fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:00' } })
   fireEvent.change(screen.getByLabelText(/Interview length override/), { target: { value: '10' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save interview' }))
@@ -222,11 +223,11 @@ it('adds interviews from time slots, rejects student overlaps, and removes only 
   fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '09:30' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save interview' }))
   fireEvent.click(
-    screen.getByRole('button', { name: 'Edit interview for Alice at Software, round 1' })
+    screen.getByRole('button', { name: 'Edit interview for Alice at Software, round 2' })
   )
   fireEvent.click(screen.getByRole('button', { name: 'Remove from schedule' }))
   expect(
-    screen.queryByRole('button', { name: 'Edit interview for Alice at Software, round 1' })
+    screen.queryByRole('button', { name: 'Edit interview for Alice at Software, round 2' })
   ).not.toBeInTheDocument()
   expect(
     screen.getByRole('button', { name: 'Edit interview for Alice at Aero, round 1' })

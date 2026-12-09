@@ -58,6 +58,7 @@
     "fsevents": false
   },
   "dependencies": {
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.2"
   }
 }

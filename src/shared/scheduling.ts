@@ -1,4 +1,7 @@
 import type { Employer, ScheduleSettings, ScheduledInterview, Workspace } from './workspace'
+import type { Student } from './student'
+import { InterviewResult } from './interviewResult'
+import { employerRoles, sameRole } from './roles'
 
 export const defaultScheduleSettings: ScheduleSettings = {
   start: '09:00',
@@ -153,51 +156,129 @@ export function scheduleIssues(
   return issues
 }
 
+// Whether a student's interests fit an employer well enough to interview there.
+// Employers with roles need an interest matching one of the roles' tags; employers
+// without roles need an interest matching their industry. An employer with neither
+// has only general places, which any student can fill.
+export function interviewFits(student: Pick<Student, 'interests'>, employer: Employer) {
+  const interests = student.interests ?? []
+  const tags = employer.roles?.length
+    ? employerRoles(employer).flatMap((r) => r.tags)
+    : employer.industry
+      ? [employer.industry]
+      : []
+  if (!tags.length) return true
+  return interests.some((interest) => tags.some((tag) => sameRole(interest, tag)))
+}
+
+// Adds first-round interviews from student interests for active employers that
+// have no interviews yet (such as a newly added employer) and for students who have
+// none (such as new interest form responses). Interviews already in the workspace,
+// from the tracker or added by hand, are kept as they are.
+export function suggestInterviews(data: Workspace): { data: Workspace; added: number } {
+  const students = Object.values(data.students)
+  const interviewed = (student: Student, employer: Employer) =>
+    student.interviewResults.some((i) => i.business === employer.name)
+  const newEmployers = new Set(
+    data.employers.filter((e) => !students.some((s) => interviewed(s, e))).map((e) => e.name)
+  )
+  let added = 0
+  const updated = Object.fromEntries(
+    Object.entries(data.students).map(([key, student]) => {
+      const newStudent = !student.interviewResults.length
+      const fits = data.employers.filter(
+        (e) =>
+          e.active &&
+          (newStudent || newEmployers.has(e.name)) &&
+          !interviewed(student, e) &&
+          interviewFits(student, e)
+      )
+      if (!fits.length) return [key, student]
+      added += fits.length
+      return [
+        key,
+        {
+          ...student,
+          interviewResults: [
+            ...student.interviewResults,
+            ...fits.map((e) => new InterviewResult(student.name, '1', e.name, '', '', '', '', '0'))
+          ]
+        }
+      ]
+    })
+  ) as Workspace['students']
+  return { data: added ? { ...data, students: updated } : data, added }
+}
+
+// Rounds are shared time slots: every employer interviews in round 1 at the schedule
+// start, round 2 one default interview length later, and so on. Shorter interviews
+// end early within their round.
+export function roundLength(data: Workspace): number {
+  return scheduleSettings(data).durationMinutes
+}
+
+export function roundAt(data: Workspace, time: string): number {
+  const offset = minutes(time) - minutes(scheduleSettings(data).start)
+  return Math.max(1, Math.floor(offset / roundLength(data)) + 1)
+}
+
 export function generateSchedule(data: Workspace): ScheduledInterview[] {
-  const globalError = settingsError(scheduleSettings(data))
+  const global = scheduleSettings(data)
+  const globalError = settingsError(global)
   if (globalError) throw new Error(globalError)
-  const schedule: ScheduledInterview[] = []
-  for (const employer of data.employers.filter((e) => e.active)) {
+  const active = data.employers.filter((e) => e.active)
+  for (const employer of active) {
     const error = employerSettingsError(data, employer)
     if (error) throw new Error(error)
-    const config = employerSchedule(data, employer)
-    for (const student of Object.values(data.students)) {
-      for (const result of student.interviewResults.filter((i) => i.business === employer.name)) {
-        let placed = false
-        // A slot can first become free at opening time or when another interview ends.
-        // Mixed interview lengths must not force an unnecessary gap between companies.
-        const possibleStarts = [
-          ...new Set([
-            minutes(config.start),
-            ...schedule.map((i) => minutes(i.time) + interviewDuration(data, i))
-          ])
-        ]
-          .filter(
-            (start) =>
-              start >= minutes(config.start) &&
-              start + config.durationMinutes <= minutes(config.end)
-          )
-          .sort((a, b) => a - b)
-        for (const start of possibleStarts) {
-          const candidate: ScheduledInterview = {
-            id: String(schedule.length + 1),
-            student: student.name,
-            employer: employer.name,
-            time: clockTime(start),
-            round: result.wave || 1
-          }
-          if (!scheduleConflict(schedule, candidate, data)) {
-            schedule.push(candidate)
-            placed = true
-            break
-          }
+  }
+  // One interview for each interview result with an active employer.
+  const pending = new Map<string, string[]>()
+  for (const student of Object.values(data.students))
+    for (const result of student.interviewResults)
+      if (active.some((e) => e.name === result.business))
+        pending.set(student.name, [...(pending.get(student.name) ?? []), result.business])
+  const remaining = (employer: string) =>
+    [...pending.values()].reduce((n, list) => n + list.filter((e) => e === employer).length, 0)
+
+  const schedule: ScheduledInterview[] = []
+  const step = roundLength(data)
+  const rounds = Math.floor((minutes(global.end) - minutes(global.start)) / step)
+  for (let round = 1; round <= rounds && pending.size; round++) {
+    const time = clockTime(minutes(global.start) + (round - 1) * step)
+    // Students with the most interviews left go first, so the busiest still fit.
+    const students = [...pending.keys()].sort(
+      (a, b) => pending.get(b)!.length - pending.get(a)!.length
+    )
+    for (const student of students) {
+      const employers = pending.get(student)!
+      // Prefer the employer with the most interviews still to place.
+      const order = [...new Set(employers)].sort((a, b) => remaining(b) - remaining(a))
+      for (const employer of order) {
+        const candidate: ScheduledInterview = {
+          id: String(schedule.length + 1),
+          student,
+          employer,
+          time,
+          round
         }
-        if (!placed)
-          throw new Error(
-            `${student.name} at ${employer.name} cannot fit in ${timeLabel(config.start)}–${timeLabel(config.end)} with ${config.durationMinutes}-minute interviews and ${config.parallelInterviews} student${config.parallelInterviews === 1 ? '' : 's'} at once. Extend the schedule window or employer hours, shorten interviews, or increase Students at once. The existing schedule has not been changed.`
-          )
+        if (scheduleConflict(schedule, candidate, data)) continue
+        schedule.push(candidate)
+        employers.splice(employers.indexOf(employer), 1)
+        if (!employers.length) pending.delete(student)
+        break
       }
     }
   }
-  return schedule
+  const unplaced = [...pending.entries()][0]
+  if (unplaced) {
+    const [student, [employer]] = unplaced
+    const config = employerSchedule(
+      data,
+      active.find((e) => e.name === employer)!
+    )
+    throw new Error(
+      `${student} at ${employer} cannot fit in ${timeLabel(global.start)}–${timeLabel(global.end)} with ${step}-minute rounds (${config.parallelInterviews} student${config.parallelInterviews === 1 ? '' : 's'} at once for ${employer}). ${pending.size} student${pending.size === 1 ? ' still has' : 's still have'} interviews left to place. Extend the schedule window or employer hours, shorten the default interview length, or increase Students at once. The existing schedule has not been changed.`
+    )
+  }
+  return schedule.map((interview, index) => ({ ...interview, id: String(index + 1) }))
 }

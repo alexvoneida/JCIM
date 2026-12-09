@@ -1,12 +1,15 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { basename, dirname, extname, join, resolve } from 'node:path'
-import { copyFile, mkdir, rename, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import type { Workspace, SheetResult } from '../shared/workspace'
-import { fileError, readWorkbook, writeWorkspace, WorkbookIssue } from './workbook'
+import { fileError, loadWorkbook, readWorkbook, writeWorkspace, WorkbookIssue } from './workbook'
 
-export async function parseSheet(): Promise<SheetResult<Workspace>> {
+export async function parseSheet(
+  _event: IpcMainInvokeEvent,
+  current?: Workspace
+): Promise<SheetResult<Workspace>> {
   let path = 'the selected workbook'
   try {
     const result = await dialog.showOpenDialog({
@@ -21,9 +24,21 @@ export async function parseSheet(): Promise<SheetResult<Workspace>> {
         detail: `“${basename(path)}” is not an .xlsx workbook.`,
         fix: 'In Excel, use Save As → Excel Workbook (.xlsx), then import that file.'
       })
-    const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.readFile(path)
-    const { workspace, warnings } = readWorkbook(workbook)
+    const workbook = await loadWorkbook(await readFile(path))
+    const { workspace, warnings, merged } = readWorkbook(workbook, current)
+    // Form responses are added to the current data, which keeps its own source workbook.
+    if (merged && current)
+      return {
+        status: 'success',
+        data: {
+          ...workspace,
+          sourcePath: current.sourcePath,
+          sourceSnapshotPath: current.sourceSnapshotPath,
+          sourceName: current.sourceName,
+          importedAt: current.importedAt
+        },
+        warnings
+      }
     const cacheFolder = join(app.getPath('userData'), 'imported-workbooks')
     await mkdir(cacheFolder, { recursive: true })
     const sourceSnapshotPath = join(cacheFolder, `${randomUUID()}.xlsx`)
@@ -73,9 +88,8 @@ export async function exportSheet(
         detail: 'The destination is the original imported workbook.',
         fix: 'Use a different filename to keep the source tracker intact.'
       })
-    const workbook = new ExcelJS.Workbook()
     const source = data.sourceSnapshotPath ?? data.sourcePath
-    if (source) await workbook.xlsx.readFile(source)
+    const workbook = source ? await loadWorkbook(await readFile(source)) : new ExcelJS.Workbook()
     writeWorkspace(workbook, data)
     // Complete the workbook beside the destination before replacing any existing export.
     temporaryPath = join(dirname(path), `.jcim-${randomUUID()}.xlsx`)

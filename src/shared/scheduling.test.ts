@@ -7,7 +7,9 @@ import {
   scheduleConflict,
   scheduleIssues,
   scheduleSettings,
-  settingsError
+  roundAt,
+  settingsError,
+  suggestInterviews
 } from './scheduling'
 
 function fixture() {
@@ -45,7 +47,9 @@ it('generates simultaneous interviews using company hours, duration, and concurr
     parallelInterviews: 2
   }
   const schedule = generateSchedule(data)
-  expect(schedule.map((i) => i.time)).toEqual(['09:15', '09:15', '09:30', '09:30'])
+  // Interviews start on the shared 20-minute round grid inside the company's hours.
+  expect(schedule.map((i) => i.time)).toEqual(['09:20', '09:20', '09:40', '09:40'])
+  expect(schedule.map((i) => i.round)).toEqual([2, 2, 3, 3])
   expect(schedule.map((i) => scheduleConflict(schedule, i, data))).toEqual(Array(4).fill(undefined))
 })
 
@@ -136,4 +140,126 @@ it('migrates old schedules without losing late interviews and rejects invalid wi
   expect(settingsError({ start: '09:00', end: '09:15', durationMinutes: 30 })).toContain(
     'longer than the schedule window'
   )
+})
+
+it('pairs new students and a new employer by roles, industry, or general places, keeping existing interviews', () => {
+  const data = emptyWorkspace()
+  const student = (name: string, interests: string[]) =>
+    Object.assign(new Student(), { name, school: 'Mines', interests })
+  data.students.matthew = student('matthew', ['Computer Science', 'Education'])
+  data.students.bob = student('bob', ['Automotive', 'Hospitality'])
+  data.students.joe = student('joe', ['Computer Science', 'Business'])
+  data.employers = [
+    // Roles: only students with a matching interest tag.
+    {
+      name: 'Tyler Tech',
+      industry: 'Technology',
+      capacity: 2,
+      active: true,
+      roles: [{ title: 'Software engineer', capacity: 2, tags: ['computer science'] }]
+    },
+    // No roles: the industry decides.
+    { name: 'Garage', industry: 'Automotive', capacity: 1, active: true },
+    // Neither roles nor industry: general places take anyone.
+    { name: 'Anywhere', industry: '', capacity: 1, active: true },
+    { name: 'Closed', industry: '', capacity: 1, active: false }
+  ]
+  const { data: paired, added } = suggestInterviews(data)
+  const pairs = (name: string) => paired.students[name].interviewResults.map((i) => i.business)
+  expect(pairs('matthew')).toEqual(['Tyler Tech', 'Anywhere'])
+  expect(pairs('bob')).toEqual(['Garage', 'Anywhere'])
+  expect(pairs('joe')).toEqual(['Tyler Tech', 'Anywhere'])
+  expect(added).toBe(6)
+  expect(paired.students.joe.interviewResults[0]).toMatchObject({ wave: 1, rank: 0 })
+  expect(data.students.joe.interviewResults).toEqual([])
+  expect(generateSchedule(paired)).toHaveLength(6)
+
+  // Running again adds nothing: everyone already has interviews.
+  expect(suggestInterviews(paired).added).toBe(0)
+
+  // A newly added employer gets every fitting student, but students who already
+  // interview elsewhere are not paired with existing employers again.
+  paired.employers.push({ name: 'Classroom', industry: 'Education', capacity: 1, active: true })
+  const again = suggestInterviews(paired)
+  expect(again.added).toBe(1)
+  expect(again.data.students.matthew.interviewResults.at(-1)!.business).toBe('Classroom')
+})
+
+it('leaves tracker interviews alone when every employer and student already has one', () => {
+  const data = fixture()
+  data.employers[1].roles = [{ title: 'Developer', capacity: 1 }]
+  data.students.Alice.interests = ['Developer']
+  data.students.Alice.interviewResults.push(
+    new InterviewResult('Alice', '1', 'Software', '', '', '', '', '0')
+  )
+  expect(suggestInterviews(data)).toEqual({ data, added: 0 })
+})
+
+it('numbers rounds by shared time slot, so every company is on the same round at once', () => {
+  const data = emptyWorkspace()
+  data.scheduleSettings = { start: '09:00', end: '11:00', durationMinutes: 30 }
+  data.employers = [
+    { name: 'Aero', industry: '', capacity: 1, active: true },
+    // Shorter interviews still start on the round grid and end early.
+    {
+      name: 'Software',
+      industry: '',
+      capacity: 1,
+      active: true,
+      scheduling: { durationMinutes: 20 }
+    }
+  ]
+  for (const name of ['Alice', 'Bob', 'Cara']) {
+    data.students[name] = Object.assign(new Student(), { name })
+    for (const employer of ['Aero', 'Software'])
+      data.students[name].interviewResults.push(
+        new InterviewResult(name, '1', employer, '', '', '', '', '0')
+      )
+  }
+  const schedule = generateSchedule(data)
+  expect(schedule).toHaveLength(6)
+  for (const interview of schedule) {
+    expect(['09:00', '09:30', '10:00']).toContain(interview.time)
+    expect(interview.round).toBe(roundAt(data, interview.time))
+  }
+  // Round 1 is 9:00 for both companies, round 2 is 9:30, round 3 is 10:00.
+  const byRound = (round: number) =>
+    schedule
+      .filter((i) => i.round === round)
+      .map((i) => `${i.employer} ${i.time}`)
+      .sort()
+  expect(byRound(1)).toEqual(['Aero 09:00', 'Software 09:00'])
+  expect(byRound(2)).toEqual(['Aero 09:30', 'Software 09:30'])
+  expect(byRound(3)).toEqual(['Aero 10:00', 'Software 10:00'])
+  expect(roundAt(data, '09:45')).toBe(2)
+})
+
+it('fits a student with an interview in every round by placing the busiest students first', () => {
+  const data = emptyWorkspace()
+  data.scheduleSettings = { start: '09:00', end: '10:30', durationMinutes: 30 }
+  data.employers = ['A', 'B', 'C'].map((name) => ({
+    name,
+    industry: '',
+    capacity: 1,
+    active: true
+  }))
+  // Busy has all three rounds full. Two others each want A, which only seats one at a time.
+  const add = (name: string, employers: string[]) => {
+    data.students[name] = Object.assign(new Student(), { name })
+    for (const e of employers)
+      data.students[name].interviewResults.push(
+        new InterviewResult(name, '1', e, '', '', '', '', '0')
+      )
+  }
+  add('Ann', ['A'])
+  add('Ben', ['A'])
+  add('Busy', ['A', 'B', 'C'])
+  const schedule = generateSchedule(data)
+  expect(schedule).toHaveLength(5)
+  expect(
+    schedule
+      .filter((i) => i.student === 'Busy')
+      .map((i) => i.round)
+      .sort()
+  ).toEqual([1, 2, 3])
 })
