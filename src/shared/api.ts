@@ -11,6 +11,6 @@ export interface DesktopApi {
     electron: string
   }
   getAppVersion: () => Promise<string>
-  parseSheet: () => Promise<SheetResult<Workspace>>
+  parseSheet: (current?: Workspace) => Promise<SheetResult<Workspace>>
   exportSheet: (workspace: Workspace) => Promise<SheetResult<{ path: string }>>
 }

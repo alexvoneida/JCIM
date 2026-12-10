@@ -781,7 +781,9 @@ summary {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: 70%;
+  /* Takes the width the student name leaves, so an opened explanation wraps less. */
+  flex: 1;
+  min-width: 0;
 }
 .assignment-row select {
   /* Size to the selected employer, not the longest option. */
@@ -795,6 +797,11 @@ summary {
 }
 .assignment-row details p {
   margin-top: 8px;
+}
+/* The row's info column is right-aligned, so an opened explanation widens the details box to
+   its left. Aligning the summary right keeps it from jumping when it opens. */
+.assignment-row summary {
+  text-align: right;
 }
 .empty {
   display: flex;
@@ -1278,7 +1285,7 @@ summary {
   background: var(--surface-muted);
   border-bottom: 1px solid var(--border-strong);
   padding: 8px 10px;
-  min-width: 190px;
+  min-width: 130px;
   font-weight: 550;
 }
 .wave-grid th.round-heading {

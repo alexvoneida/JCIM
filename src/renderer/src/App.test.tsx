@@ -1155,3 +1155,45 @@ it('upgrades a workspace saved with interview times into waves and rounds', () =
   })
   expect(savedWorkspace()).not.toHaveProperty('scheduleSettings')
 })
+
+it('sends the current data with an import and logs only what form responses changed', async () => {
+  const current = fixture()
+  current.importedAt = '2026-12-01T00:00:00.000Z'
+  current.placements = [{ student: 'Alice', company: 'Aero', rating: 5 }]
+  current.autoPlacements = current.placements
+  render(<App />)
+  vi.mocked(window.api.parseSheet).mockResolvedValue({
+    status: 'success',
+    data: current,
+    warnings: []
+  })
+  await importData()
+  const loaded = savedWorkspace()
+  // Re-importing a form that changes nothing returns an equal copy; nothing is logged.
+  vi.mocked(window.api.parseSheet).mockResolvedValue({
+    status: 'success',
+    data: structuredClone(loaded),
+    warnings: ['Student Excitement form (“Sheet1”): 1 response applied.']
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Import workbook' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Choose workbook' }))
+  await screen.findByText(/1 response applied/)
+  expect(vi.mocked(window.api.parseSheet).mock.lastCall?.[0]).toEqual(loaded)
+  expect(savedWorkspace().history ?? []).toEqual([])
+  // A changed rating clears the matching, and both show in the history.
+  const rated = structuredClone(loaded)
+  rated.students.Alice.interviewResults[0].rank = 2
+  Object.assign(rated, { placements: [], autoPlacements: [], matchingApproved: false })
+  vi.mocked(window.api.parseSheet).mockResolvedValue({
+    status: 'success',
+    data: rated,
+    warnings: []
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Import workbook' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Choose workbook' }))
+  await waitFor(() => expect(savedWorkspace().placements).toEqual([]))
+  expect(savedWorkspace().history?.map((entry) => entry.summary)).toEqual([
+    'Student rating: Alice at Aero',
+    'Matching cleared: 1 placement removed'
+  ])
+})

@@ -6,7 +6,7 @@ const api: DesktopApi = {
     electron: process.versions.electron
   },
   getAppVersion: () => ipcRenderer.invoke(IpcChannel.getAppVersion),
-  parseSheet: () => ipcRenderer.invoke(IpcChannel.parseSheet),
+  parseSheet: (current) => ipcRenderer.invoke(IpcChannel.parseSheet, current),
   exportSheet: (workspace) => ipcRenderer.invoke(IpcChannel.exportSheet, workspace)
 }
 

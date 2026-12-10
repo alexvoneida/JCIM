@@ -1,12 +1,14 @@
 import { BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import { basename, dirname, extname, join } from 'node:path'
-import { rename, rm } from 'node:fs/promises'
+import { readFile, rename, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import ExcelJS from 'exceljs'
 import type { Workspace, SheetResult } from '../shared/workspace'
-import { fileError, readWorkbook, writeWorkspace, WorkbookIssue } from './workbook'
+import { fileError, loadWorkbook, readWorkbook, writeWorkspace, WorkbookIssue } from './workbook'
 
-export async function parseSheet(): Promise<SheetResult<Workspace>> {
+export async function parseSheet(
+  _event: IpcMainInvokeEvent,
+  current?: Workspace
+): Promise<SheetResult<Workspace>> {
   let path = 'the selected workbook'
   try {
     const result = await dialog.showOpenDialog({
@@ -21,9 +23,11 @@ export async function parseSheet(): Promise<SheetResult<Workspace>> {
         detail: `“${basename(path)}” is not an .xlsx workbook.`,
         fix: 'In Excel, use Save As → Excel Workbook (.xlsx), then import that file.'
       })
-    const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.readFile(path)
-    const { workspace, warnings } = readWorkbook(workbook)
+    const workbook = await loadWorkbook(await readFile(path))
+    const { workspace, warnings, merged } = readWorkbook(workbook, current)
+    // Form responses join the current data, which keeps its own source. An unchanged
+    // importedAt also tells the edit history that this is not a new workspace.
+    if (merged) return { status: 'success', data: workspace, warnings }
     return {
       status: 'success',
       data: {
