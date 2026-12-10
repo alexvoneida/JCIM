@@ -459,7 +459,7 @@ export default function App() {
     setBusy('import')
     setNotice(null)
     try {
-      const response = await window.api.parseSheet()
+      const response = await window.api.parseSheet(data)
       if (response.status === 'error') showError(response.error)
       if (response.status === 'success') {
         if (response.warnings.length)
@@ -468,7 +468,16 @@ export default function App() {
             title: `Imported with ${response.warnings.length} note${response.warnings.length === 1 ? '' : 's'}`,
             warnings: response.warnings
           })
-        commit(response.data)
+        const next = response.data
+        // Form responses come back as a copy of the current data, with its importedAt. They
+        // either clear the matching or leave it alone; keeping the existing matching objects
+        // when it is left alone stops the edit history from logging it as regenerated.
+        const merged = next.importedAt === data.importedAt && next.placements.length > 0
+        commit(
+          merged
+            ? { ...next, placements: data.placements, autoPlacements: data.autoPlacements }
+            : next
+        )
         changePage('overview')
       }
     } catch (error) {
@@ -1618,10 +1627,15 @@ export default function App() {
       </main>
       <FindBar />
       {confirmImport && (
-        <Modal title="Replace current data?" onClose={() => setConfirmImport(false)}>
+        <Modal title="Import a workbook" onClose={() => setConfirmImport(false)}>
           <p>
-            Importing replaces all current students, employers, schedules, and matches. Export first
-            to keep a copy.
+            Importing a JCIM export or the internship tracker replaces all current students,
+            employers, schedules, and matches. Export first to keep a copy.
+          </p>
+          <p>
+            Microsoft Forms responses (Student Interest, Student Excitement, Employer post
+            interview) and JCIM workbooks that only list employers are added to the current data
+            instead.
           </p>
           <div className="modal-actions">
             <button onClick={() => setConfirmImport(false)}>Cancel</button>

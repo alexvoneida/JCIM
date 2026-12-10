@@ -11,7 +11,7 @@ export function newWave(name: string, rounds = defaultRounds): Wave {
   return { name, rounds, schools: [], students: [] }
 }
 
-const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
+export const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
 export const sameName = (a: string, b: string) => normalize(a) === normalize(b)
 
 export function studentsPerRound(employer: Employer): number {

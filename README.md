@@ -2,6 +2,14 @@
 
 Desktop application built with Electron, React, and TypeScript.
 
+## Form links
+
+The Microsoft Forms whose response workbooks the Import workbook button reads (Student Interest, Student Excitement, and Employer post interview).
+
+- [Student Interest form](https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=4AlymbMJI0aaTXavpEpnXIPNrD5U9UVPsH7xn_ei0uNUMFpTQTgzV1pYTjI5UjFIRkNHMVJQRTIxWC4u&sharetoken=33b04ORJn3bAqOrnLUhL)
+- [Employer post interview form](https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=4AlymbMJI0aaTXavpEpnXIPNrD5U9UVPsH7xn_ei0uNURTZaQVRNQUw1OVBOWjhIRjZUWlUzTFRGTi4u&sharetoken=kf0jpWUcAOHdtvKAtyy4)
+- [Student Excitement form](https://forms.cloud.microsoft/Pages/ShareFormPage.aspx?id=4AlymbMJI0aaTXavpEpnXIPNrD5U9UVPsH7xn_ei0uNUM0pTNjFFM1lSSjZNQjZTMlFYWjVHWjVEQS4u&sharetoken=1TENsJZkiE9SxK7fRQ2E)
+
 ## Development
 
 Requires Node 24 (see `.nvmrc`), which ships npm 11. npm 10 crashes when adding some of the dev dependencies (`Cannot read properties of null (reading 'edgesOut')`).
