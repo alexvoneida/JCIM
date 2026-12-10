@@ -366,7 +366,13 @@ test('keeps student chips readable and pins employer headers and round labels wh
     BrowserWindow.getAllWindows()[0].getBounds()
   )
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(940, 740))
+    // The fixture's four employer columns fit even at the window's minimum width, so zoom in
+    // (as a user enlarging text would) to make the grid scroll horizontally.
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      window.setSize(940, 740)
+      window.webContents.setZoomFactor(1.75)
+    })
     const viewport = page.getByLabel('Interview schedule', { exact: true })
     await expect
       .poll(() => viewport.evaluate((el) => el.scrollWidth - el.clientWidth))
@@ -411,10 +417,11 @@ test('keeps student chips readable and pins employer headers and round labels wh
       page.getByRole('button', { name: 'Edit interview settings for Mike’s Anchors' })
     ).toBeFocused()
   } finally {
-    await app.evaluate(
-      ({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds),
-      originalBounds
-    )
+    await app.evaluate(({ BrowserWindow }, bounds) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      window.webContents.setZoomFactor(1)
+      window.setBounds(bounds)
+    }, originalBounds)
     await page.evaluate(() => window.scrollTo(0, 0))
   }
 })
