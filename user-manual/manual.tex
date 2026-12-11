@@ -100,18 +100,19 @@ Where a screenshot has numbered markers, they correspond to the instructions bes
 \route{history}{Approve matching and review history}
 \sub{Keep and recover work}
 \route{export}{Export and reopen a workbook}
+\route{forms}{Import Microsoft Forms responses}
 \route{recover}{Switch workbooks or clear the workspace}
 \route{trouble}{Troubleshooting}
 \route{checklist}{Coordinator checklists and terminology}
 \vfill
-\tip{First run}{Open JCIM, import the tracker, and review students and employers. Confirm internship capacity, organize waves, generate and approve the schedule, enter feedback, then generate and approve matching. Export at each handoff.}
+\tip{First run}{Open JCIM, import the tracker or the Student Interest form responses, and review students and employers. Confirm internship capacity, organize waves, generate and approve the schedule, enter feedback, then generate and approve matching. Export at each handoff.}
 
 \chapterpage{start}{Workspace setup}{Open JCIM and import a tracker}
 Install the JCIM package provided for your platform. On Windows, run the setup executable and open JCIM from Start. On macOS, open the disk image and drag JCIM to Applications. On Linux, make the AppImage executable and launch it. The app opens to \ui{Students}.
 \photo{welcome}{First launch and the persistent workspace controls.}
 \call{1}{Workspace pages}{Use \ui{Students}, \ui{Interview Schedule}, \ui{Matching}, and \ui{Employers} to move between tasks.}
 \call{2}{Workbook source}{After import, verify the filename and import time here. Edits are saved to the local JCIM workspace as you work.}
-\call{3}{Import workbook}{Choose a legacy internship tracker or a previous JCIM export in \texttt{.xlsx} format. The legacy tracker needs \ui{Student Good Fit} and \ui{Employer Good Fit} worksheets. Where matching source records exist, JCIM also brings in school, interests, and employer information.}
+\call{3}{Import workbook}{Choose a legacy internship tracker or a previous JCIM export in \texttt{.xlsx} format. The legacy tracker needs \ui{Student Good Fit} and \ui{Employer Good Fit} worksheets. Where matching source records exist, JCIM also brings in school, interests, and employer information. Microsoft Forms response workbooks are also accepted; see \jump{forms}{Import Microsoft Forms responses}.}
 \call{4}{New student}{Use this to start with manual entry or add people missing from an imported tracker.}
 \sub{Check the result}
 After import, confirm the student list and then open \ui{Employers} to verify participation and capacity. Read any import notes at the top of the page before dismissing them. If JCIM points to a sheet or cell, use that location to correct the workbook and try again.
@@ -227,6 +228,7 @@ Open \ui{Matching} and choose \ui{View employer approvals}. Use the board to ent
 \call{4}{Employer response}{Choose \ui{Pending}, \ui{Approved}, or \ui{Declined}.}
 \call{5}{Matched}{Use this checkbox when assigning placements manually. Record feedback first, then generate matching before applying overrides.}
 \tip{After a feedback change}{A rating or response edit clears generated and manual placements and resets matching approval. Generate and review a new result after updating the feedback.}
+\tip{Feedback from Microsoft Forms}{Instead of typing every rating and response, import the Student Excitement and Employer post interview form responses. See \jump{forms}{Import Microsoft Forms responses}.}
 
 \chapterpage{matching}{Final matching / Generate}{Generate and explain matches}
 \photo{matching}{The employer approvals board with a generated placement explanation.}
@@ -260,7 +262,7 @@ Finish reviewing the placements and click \ui{Approve matching}. Confirm that th
 \photo{workbook-actions}{The workspace toolbar is available on every page.}
 \call{1}{Workbook source}{Check which workspace you are viewing before exporting.}
 \call{2}{Clear workspace}{Use only when you intend to start with an empty workspace.}
-\call{3}{Import workbook}{Select a legacy tracker with \ui{Student Good Fit} and \ui{Employer Good Fit}, or a complete JCIM export. A successful import replaces the workspace and opens \ui{Students}.}
+\call{3}{Import workbook}{Select a legacy tracker with \ui{Student Good Fit} and \ui{Employer Good Fit}, or a complete JCIM export. A successful import replaces the workspace and opens \ui{Students}. Microsoft Forms responses and JCIM employer lists are added to the workspace instead (see \jump{forms}{Import Microsoft Forms responses}).}
 \call{4}{Export workbook}{Choose a destination and save as \texttt{.xlsx}. JCIM always writes the current JCIM format, even if you imported a legacy tracker. Use a new filename to keep the original tracker and its worksheets.}
 \sub{What the Excel export contains}
 \photo{./6496}{The \ui{Read me} worksheet in Excel shows when the workbook was saved, its import source, and how to edit and re-import the export.}
@@ -268,10 +270,38 @@ The workbook contains eight worksheets. \ui{Read me} is the guide. \ui{JCIM Stud
 \sub{Edit a copy in Excel and re-import it}
 JCIM loads workspace data from the seven \ui{JCIM} worksheets. Keep their names and row 1 headings as exported. Edit rows below the headings and keep student, employer, and wave references consistent. Use Yes, No, Maybe, or blank for feedback answers. The \ui{Active} column requires Yes or No. Enter the interview date as \texttt{YYYY-MM-DD}. Save the copy as \texttt{.xlsx}, select it with \ui{Import workbook}, and review the restored workspace.
 
+\chapterpage{forms}{Workbooks / Microsoft Forms}{Import Microsoft Forms responses}
+JCIM reads the response workbooks of three Microsoft Forms: \ui{Student Interest}, \ui{Student Excitement}, and \ui{Employer post interview}. Unlike a tracker or a JCIM export, a form workbook does not replace the workspace. Its responses are added to the current students, employers, and feedback.
+\sub{Download the responses}
+In Microsoft Forms, open the form, select \ui{Responses}, then \ui{Open results in Excel}, and save the \texttt{.xlsx} file. Import it with \ui{Import workbook}, either as downloaded or after correcting it in Excel. JCIM recognizes the form from the row 1 headings: keep \ui{ID} and \ui{Start time} as the first two columns and do not delete question columns. Questions can be reordered or reworded, provided each heading keeps the key words listed below.
+\sub{What each form changes}
+{\small\renewcommand{\arraystretch}{1.43}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\sffamily\bfseries}p{1.3in}>{\raggedright\arraybackslash}p{1.55in}Y@{}}
+\toprule
+Form & Heading key words & Effect on the workspace\\ \midrule
+Student Interest & name, school, grade, interest & Adds each new student. For a student already on the roster, replaces the school, grade, and interests with the answers given. A blank answer keeps the recorded value. Separate interests with commas or semicolons. New interests join the shared industry list.\\
+Student Excitement & your name or student; company or employer; excit & Sets the student rating, 1 to 5, on the student's latest feedback for that company.\\
+Employer post interview & name; wave; employer or company; position; location or transport; offer & Records the position, whether the student can get to the location, and the employer response for the student's interview with that employer in that wave. Answer Yes, No, or Maybe. Maybe sets the response to \ui{Pending}, and a blank answer keeps the recorded value. Enter the wave as its number or its name.\\
+\bottomrule
+\end{tabularx}}
+\sub{Recommended order}
+\begin{enumerate}
+\item Import \ui{Student Interest} responses to build or update the roster, then organize waves and generate the schedule.
+\item After interview day, import \ui{Student Excitement} and \ui{Employer post interview} responses. The employer form needs interviews on record and is refused otherwise.
+\item Review the feedback board, then generate matching.
+\end{enumerate}
+If the workspace has no interviews yet, \ui{Student Excitement} responses create the feedback records themselves, in each student's assigned wave or Wave 1. When the Students or Employers page is empty, they also add the students and companies they name. Employers added this way have no industry or capacity, so set their internship places before matching.
+\sub{How responses are matched}
+Student, employer, and wave names must match the workspace, ignoring capitalization and extra spaces. When a respondent submits or edits more than once, the most recently saved response wins. Importing a newer download of the same form is safe: existing records are updated, not duplicated.
+\alert{Rows that cannot be used are skipped}{A row with an unknown name, a missing interview, a rating outside 1 to 5, or an answer other than Yes, No, or Maybe is skipped. The rest of the form still imports. The import notes give a count per form and the sheet, row, and fix for each skipped row. Correct the row in Excel or in JCIM, then import the file again.}
+\tip{Matching is cleared when feedback changes}{As with editing in the app, responses that change interests, ratings, or employer responses, or that add employers, clear generated and manual placements and reset matching approval. A student added after the schedule was approved is not on the grid. Edit the schedule to add them.}
+\sub{Add employers from a JCIM workbook}
+A JCIM workbook with employers but no students, such as an employer setup sheet, is also added to a workspace that already has data, rather than replacing it. New employers are appended. An employer with the same name takes the workbook's industry, capacity, participation, roles, and interview limit. Interviews with employers marked inactive leave the schedule, and the schedule needs approval again. If the change would leave the schedule invalid, the import is refused.
+
 \chapterpage{recover}{Workbooks / Replace or reset}{Switch workbooks or clear the workspace}
 \spread{\photo{replace}{Confirmation when importing into a populated workspace.}}{
 \call{1}{Cancel}{Return to the current workspace. Export a checkpoint before continuing if you need a copy.}
-\call{2}{Choose workbook}{Select the other tracker or JCIM export. A successful import replaces current data and returns to Students. A cancelled file picker or failed import preserves the current workspace.}
+\call{2}{Choose workbook}{Select the other tracker or JCIM export. A successful import replaces current data and returns to Students, except for Microsoft Forms responses and employer lists, which are added to it. A cancelled file picker or failed import preserves the current workspace.}
 }{
 \sub{Restore a checkpoint}
 Import the latest known-good JCIM export. Check the workbook name, student and employer counts, interview date, and both approval states. Older JCIM exports with interview start times are converted to rounds, with each distinct start time becoming one round within its wave.
@@ -292,6 +322,8 @@ Read the banner at the top of the current page. It can include a workbook locati
 What you see & What to check\\ \midrule
 Import failed & Check that the workbook opens in Excel and is saved as \texttt{.xlsx}. For a tracker, check the two Good Fit worksheet names. For a JCIM export, restore the original tab and heading names and fix any cell or row named in the message.\\
 Imported with notes & Read each note. For legacy tracker entries, unrecognized yes/no answers can become unknown. Review unmatched entries in the source workbook.\\
+Form rows skipped & Correct the student, employer, or wave name in the row named by the note so it matches JCIM, or add the missing interview. Use ratings from 1 to 5 and Yes, No, or Maybe answers, then import the form again.\\
+Form missing a column & Download the responses from Microsoft Forms again and import the file without renaming or deleting columns. A reworded question must keep its key words.\\
 Student missing from roster & Clear the search and restore \ui{All interests}. If the student is still absent, check the import or add the student by hand.\\
 Schedule could not be generated & Confirm that at least three employers are active and waves have at least three rounds. Check the reported wave for insufficient employer openings. Add rounds, increase confirmed interview limits, or split the group.\\
 Grid edit refused & Check the target wave and round, student double-booking, and the employer's per-round limit. Try an open cell or use the interview pencil for an exact move.\\
@@ -306,7 +338,7 @@ Changes could not be saved & Export the current workspace before closing the app
 \chapterpage{checklist}{Reference / Checklists}{Coordinator checklists and terminology}
 \sub{Before interview day}
 \begin{itemize}
-\item Verify the tracker import and review warnings.
+\item Verify the tracker or Student Interest form import and review warnings.
 \item Check students, schools, and interests. Confirm active employers and their round limits.
 \item Set the interview date, wave assignments, and rounds. Generate and review the grid.
 \item Resolve conflicts, review placement notes, approve the schedule, and export a dated checkpoint.
@@ -314,7 +346,7 @@ Changes could not be saved & Export the current workspace before closing the app
 \sub{After interviews}
 \begin{itemize}
 \item Confirm internship capacity and role requirements with employers.
-\item Enter ratings and employer responses. Generate matching and review each matched or unmatched result.
+\item Import the Student Excitement and Employer post interview responses, or enter ratings and employer responses by hand. Generate matching and review each matched or unmatched result.
 \item Apply any manual placement decisions, review Edit history, and approve the final matching.
 \item Export the approved workspace under a distinct filename and verify that the file opens.
 \end{itemize}
@@ -325,6 +357,7 @@ Changes could not be saved & Export the current workspace before closing the app
 Term & Meaning\\ \midrule
 Workspace & The current JCIM data saved on this computer.\\
 Tracker & The source workbook from which JCIM imports program data.\\
+Form responses & A Microsoft Forms results workbook whose answers JCIM adds to the workspace.\\
 Wave / round & A group of students and the sequence of interview slots within that group.\\
 Students per round & How many students one employer can interview in one round.\\
 Capacity & The number of internships an employer or role can offer.\\
